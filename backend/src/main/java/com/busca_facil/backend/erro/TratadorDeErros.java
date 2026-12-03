@@ -3,6 +3,8 @@ package com.busca_facil.backend.erro;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -14,6 +16,13 @@ import com.busca_facil.backend.produto.ProdutoNaoEncontradoException;
 // @RestControllerAdvice: "vigia" todos os controllers. Quando um deles lança uma exceção,
 // o método @ExceptionHandler correspondente monta a resposta HTTP.
 // ProblemDetail = formato padrão de erro em JSON (RFC 9457), Content-Type application/problem+json.
+//
+// @Order(HIGHEST_PRECEDENCE): com spring.mvc.problemdetails.enabled=true, o Spring Boot registra
+// o SEU PRÓPRIO tratador (ProblemDetailsExceptionHandler), que também trata
+// MethodArgumentNotValidException e respondia antes do nosso ("Invalid request content.", sem o
+// mapa "erros"). Com prioridade máxima, o nosso é consultado primeiro; o do Spring continua
+// tratando os casos que não cobrimos (JSON malformado, id não numérico...).
+@Order(Ordered.HIGHEST_PRECEDENCE)
 @RestControllerAdvice
 public class TratadorDeErros {
 
