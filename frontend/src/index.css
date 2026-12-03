@@ -61,3 +61,30 @@ button.perigo { background: #fff; color: var(--perigo); border-color: var(--peri
 @media (max-width: 560px) {
   .cartao { flex-direction: column; }
 }
+
+/* ---------- v0.2: preços e lojas ---------- */
+.cartao.selecionado { border-color: var(--primaria); box-shadow: 0 0 0 1px var(--primaria); }
+button.pequeno { padding: .2rem .6rem; font-size: .85rem; }
+select { font: inherit; padding: .55rem .7rem; border: 1px solid var(--borda); border-radius: 6px; background: #fff; }
+
+.painel {
+  margin-top: 2rem; background: var(--cartao); border: 1px solid var(--borda);
+  border-radius: 8px; padding: 1rem;
+}
+.painel h3 { margin-top: 1.2rem; }
+.painel-topo { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+.painel-topo h2 { margin: 0; }
+
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: .45rem .5rem; border-bottom: 1px solid var(--borda); }
+td .etiqueta { margin-left: .5rem; }
+tr.menor-preco td { background: #eaf7ee; font-weight: 600; }
+
+.linha { display: flex; gap: .5rem; flex-wrap: wrap; }
+.linha input, .linha select { flex: 1; min-width: 10rem; width: auto; }
+
+.historico { list-style: none; padding: 0; margin: 0; display: grid; gap: .3rem; }
+.historico li {
+  display: grid; grid-template-columns: 9rem 1fr auto auto; gap: .75rem; align-items: center;
+  padding: .35rem 0; border-bottom: 1px solid var(--borda);
+}

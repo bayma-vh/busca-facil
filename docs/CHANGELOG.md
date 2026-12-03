@@ -25,11 +25,14 @@ Lojas, comparação de preços entre lojas e histórico de preços. Branches `fe
 - **Histórico de preços** `GET /produtos/{id}/ofertas`: todas as coletas, da mais recente para a mais antiga.
 - `RecursoNaoEncontradoException` (classe mãe abstrata de todos os 404) e resposta **409 Conflict** para `IllegalStateException`.
 - `config/RelogioConfig`: `Clock` como bean, para testes com relógio fixo.
-- 20 testes novos (37 no total).
+- Frontend: botão **Preços** em cada produto, painel com comparação (menor preço destacado), registro de preço e histórico; seção **Lojas** (listar, cadastrar, remover). Componentes `PainelPrecos` e `GerenciarLojas`.
+- 20 testes novos no backend (37 no total).
+- `docs/v0.2.md`: visão completa da versão (implementações, como rodar e usar).
 
 ### Alterado
 - `DELETE /produtos/{id}` e `DELETE /lojas/{id}` devolvem **409** quando há preços registrados (antes do bloqueio, a FK causaria 500).
 - `ProdutoNaoEncontradoException` passa a herdar de `RecursoNaoEncontradoException`.
+- Proxy do Vite também repassa `/lojas` e `/ofertas` ao backend; o servidor de desenvolvimento escuta em `127.0.0.1:5173` com `strictPort`.
 
 ### Corrigido
 - `TratadorDeErros` com `@Order(Ordered.HIGHEST_PRECEDENCE)`: com `spring.mvc.problemdetails.enabled=true`, o tratador padrão do Spring respondia antes e os erros de validação perdiam o mapa `erros`. Os testes agora usam a mesma propriedade para reproduzir a produção.

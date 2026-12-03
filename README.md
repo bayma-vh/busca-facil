@@ -27,10 +27,10 @@ A plataforma permitirá pesquisar produtos e comparar preços oferecidos por dif
 ### Infraestrutura
 - Docker e Docker Compose
 
-### Front-end (planejado)
-- Next.js
-- React
+### Front-end
+- React 19
 - TypeScript
+- Vite 8 (servidor de desenvolvimento com proxy para a API)
 
 ## Como rodar
 
@@ -45,6 +45,13 @@ Pré-requisitos: [Docker Desktop](https://www.docker.com/products/docker-desktop
    docker compose up -d --build
    ```
 3. A API fica disponível em `http://localhost:8080` (ex.: `/produtos`, `/lojas`).
+
+4. (Opcional) Abra a interface web, com o backend no ar:
+   ```bash
+   cd frontend
+   npm install    # só na primeira vez
+   npm run dev    # http://127.0.0.1:5173
+   ```
 
 Rodar os testes (não precisam do Docker):
 ```bash
@@ -91,7 +98,9 @@ Detalhes e exemplos em [`docs/produto-controller.md`](docs/produto-controller.md
 
 | Documento | Conteúdo |
 |---|---|
+| [`docs/v0.2.md`](docs/v0.2.md) | **Visão completa da v0.2**: lojas, comparação e histórico de preços; como rodar e usar |
 | [`docs/v0.1.md`](docs/v0.1.md) | **Visão completa da v0.1**: funcionalidades, componentes, tecnologias e como usar |
+| [`docs/frontend.md`](docs/frontend.md) | Guia passo a passo do frontend (React + Vite) |
 | [`docs/arquitetura.md`](docs/arquitetura.md) | Arquitetura em camadas e organização do código |
 | [`docs/modelo-dados.md`](docs/modelo-dados.md) | Modelo de dados planejado por versão |
 | [`docs/CHANGELOG.md`](docs/CHANGELOG.md) | Histórico de mudanças por versão |

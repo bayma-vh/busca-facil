@@ -68,3 +68,84 @@ export function atualizarProduto(id: number, dados: DadosProduto): Promise<Produ
 export function removerProduto(id: number): Promise<void> {
   return requisitar<void>(`/produtos/${id}`, { method: 'DELETE' })
 }
+
+// ---------- v0.2: Lojas ----------
+
+// Igual ao LojaResponse do Java.
+export type Loja = {
+  id: number
+  nome: string
+  site: string | null
+}
+
+// Igual ao LojaRequest do Java.
+export type DadosLoja = {
+  nome: string
+  site: string
+}
+
+export function listarLojas(): Promise<Loja[]> {
+  return requisitar<Loja[]>('/lojas')
+}
+
+export function criarLoja(dados: DadosLoja): Promise<Loja> {
+  // Site vazio vai como null: o backend só aceita null ou um endereço começando com http(s)://
+  const corpo = { nome: dados.nome, site: dados.site.trim() || null }
+  return requisitar<Loja>('/lojas', { method: 'POST', body: JSON.stringify(corpo) })
+}
+
+export function removerLoja(id: number): Promise<void> {
+  return requisitar<void>(`/lojas/${id}`, { method: 'DELETE' })
+}
+
+// ---------- v0.2: Ofertas (preços) ----------
+
+// Igual ao OfertaResponse do Java. O JSON traz o preço como número e a data como texto ISO
+// ("2026-11-20T10:00:00").
+export type Oferta = {
+  id: number
+  produtoId: number
+  produtoNome: string
+  lojaId: number
+  lojaNome: string
+  lojaSite: string | null
+  preco: number
+  dataColeta: string
+}
+
+export type DadosOferta = {
+  produtoId: number
+  lojaId: number
+  preco: number
+}
+
+export function registrarOferta(dados: DadosOferta): Promise<Oferta> {
+  return requisitar<Oferta>('/ofertas', { method: 'POST', body: JSON.stringify(dados) })
+}
+
+export function removerOferta(id: number): Promise<void> {
+  return requisitar<void>(`/ofertas/${id}`, { method: 'DELETE' })
+}
+
+// Preço atual em cada loja, do menor para o maior.
+export function compararPrecos(produtoId: number): Promise<Oferta[]> {
+  return requisitar<Oferta[]>(`/produtos/${produtoId}/precos`)
+}
+
+// Todas as coletas de preço do produto, da mais recente para a mais antiga.
+export function historicoDePrecos(produtoId: number): Promise<Oferta[]> {
+  return requisitar<Oferta[]>(`/produtos/${produtoId}/ofertas`)
+}
+
+// ---------- Formatação ----------
+
+// Intl = API de internacionalização do navegador. Formata no padrão brasileiro.
+const formatadorDeMoeda = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })
+
+export function formatarPreco(valor: number): string {
+  return formatadorDeMoeda.format(valor) // 4299.9 -> "R$ 4.299,90"
+}
+
+export function formatarData(iso: string): string {
+  return new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
+}
