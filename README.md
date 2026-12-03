@@ -44,7 +44,7 @@ Pré-requisitos: [Docker Desktop](https://www.docker.com/products/docker-desktop
    ```bash
    docker compose up -d --build
    ```
-3. A API fica disponível em `http://localhost:8080/produtos`.
+3. A API fica disponível em `http://localhost:8080` (ex.: `/produtos`, `/lojas`).
 
 Rodar os testes (não precisam do Docker):
 ```bash
@@ -52,7 +52,7 @@ cd backend
 ./mvnw test        # Windows (cmd/PowerShell): mvnw.cmd test
 ```
 
-## API (v0.1)
+## API (v0.2)
 
 | Método | Rota | Descrição |
 |---|---|---|
@@ -61,19 +61,29 @@ cd backend
 | `GET` | `/produtos/{id}` | Busca um produto |
 | `POST` | `/produtos` | Cria um produto |
 | `PUT` | `/produtos/{id}` | Atualiza um produto |
-| `DELETE` | `/produtos/{id}` | Remove um produto |
+| `DELETE` | `/produtos/{id}` | Remove um produto (409 se tiver preços registrados) |
+| `GET` | `/lojas` | Lista as lojas em ordem alfabética |
+| `GET` | `/lojas/{id}` | Busca uma loja |
+| `POST` | `/lojas` | Cria uma loja (409 se o nome já existe) |
+| `PUT` | `/lojas/{id}` | Atualiza uma loja |
+| `DELETE` | `/lojas/{id}` | Remove uma loja (409 se tiver preços registrados) |
+| `POST` | `/ofertas` | Registra um preço observado (produto, loja, preço, data opcional) |
+| `GET` | `/ofertas/{id}` | Busca uma oferta |
+| `DELETE` | `/ofertas/{id}` | Remove um preço digitado errado |
+| `GET` | `/produtos/{id}/precos` | **Comparação**: preço atual de cada loja, do menor para o maior |
+| `GET` | `/produtos/{id}/ofertas` | **Histórico**: todas as coletas, da mais recente para a mais antiga |
 
-Detalhes e exemplos em [`docs/produto-controller.md`](docs/produto-controller.md).
+Detalhes e exemplos em [`docs/produto-controller.md`](docs/produto-controller.md), [`docs/loja.md`](docs/loja.md) e [`docs/oferta.md`](docs/oferta.md).
 
 ## Funcionalidades
 
 - [x] Cadastro de produtos (v0.1)
 - [x] Pesquisa de produtos (v0.1)
-- [ ] Cadastro de lojas (v0.2)
-- [ ] Cadastro de ofertas (v0.2)
-- [ ] Comparação de preços
-- [ ] Exibição do menor preço
-- [ ] Histórico de preços
+- [x] Cadastro de lojas (v0.2)
+- [x] Cadastro de ofertas (v0.2)
+- [x] Comparação de preços (v0.2)
+- [x] Exibição do menor preço (v0.2)
+- [x] Histórico de preços (v0.2)
 - [ ] Cadastro de usuários (v0.3)
 - [ ] Favoritos (v0.4)
 
@@ -90,7 +100,9 @@ Detalhes e exemplos em [`docs/produto-controller.md`](docs/produto-controller.md
 | [`docs/produto-repository.md`](docs/produto-repository.md) | `ProdutoRepository` e Spring Data JPA |
 | [`docs/produto-service.md`](docs/produto-service.md) | `ProdutoService` e regras de negócio |
 | [`docs/produto-controller.md`](docs/produto-controller.md) | `ProdutoController` e guia de uso da API |
+| [`docs/loja.md`](docs/loja.md) | Loja: nome único, validação do site, 409 (v0.2) |
+| [`docs/oferta.md`](docs/oferta.md) | Oferta: `@ManyToOne`, `@EntityGraph`, comparação e histórico de preços (v0.2) |
 
 ## Status
 
-🚧 Em desenvolvimento. **v0.1 (back-end de Produto) concluída.**
+🚧 Em desenvolvimento. **v0.1 concluída; v0.2 (lojas, comparação e histórico de preços) implementada.**

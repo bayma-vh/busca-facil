@@ -17,8 +17,8 @@ Visão estrutural do Busca Fácil: como o sistema é dividido, como as partes se
 
 | Parte | Tecnologia | Situação |
 |---|---|---|
-| Front-end | Next.js + React + TypeScript | Planejado (pasta `frontend/` vazia) |
-| Back-end | Java 25 + Spring Boot 4.1 | v0.1 concluída |
+| Front-end | React 19 + TypeScript + Vite | v0.1 concluída; v0.2 em `feature/v0.2-frontend` |
+| Back-end | Java 25 + Spring Boot 4.1 | v0.2 (Produto, Loja, Oferta) |
 | Banco de dados | MySQL 8 | Em uso, via Docker |
 
 O front-end e o back-end são **aplicações separadas** que conversam apenas por HTTP. O back-end não gera páginas HTML: ele expõe uma **API REST** que devolve JSON. Assim, o mesmo back-end pode servir um site, um aplicativo de celular ou outro sistema.
@@ -60,7 +60,9 @@ O back-end segue a **arquitetura em camadas**: cada camada tem uma responsabilid
 - **As regras valem para qualquer entrada.** Uma importação automática de produtos usaria o mesmo service do controller.
 - **Testes isolados.** Cada camada pode ser testada substituindo a de baixo por um mock.
 
-Documentos: `entidade-produto.md`, `produto-repository.md`, `produto-service.md`, `produto-controller.md`.
+Documentos: `entidade-produto.md`, `produto-repository.md`, `produto-service.md`, `produto-controller.md`, `loja.md`, `oferta.md`.
+
+Um service pode usar **outro service ou repository** de outra funcionalidade: `OfertaService` reusa `ProdutoService` e `LojaService` (para o 404 de ids inexistentes), e `ProdutoService`/`LojaService` usam o `OfertaRepository` (para o 409 ao remover com preços). Não há ciclo entre beans.
 
 ---
 
@@ -69,8 +71,13 @@ Documentos: `entidade-produto.md`, `produto-repository.md`, `produto-service.md`
 ```
 backend/src/main/java/com/busca_facil/backend/
 ├── BackendApplication.java        ponto de entrada (@SpringBootApplication)
+├── config/
+│   └── RelogioConfig.java         beans "manuais" (@Configuration/@Bean): o Clock
 ├── erro/
+│   ├── RecursoNaoEncontradoException.java   mãe abstrata de todos os "não encontrado" (404)
 │   └── TratadorDeErros.java       tratamento de erros compartilhado por todas as funcionalidades
+├── loja/                          tudo sobre Loja (mesma estrutura de produto/)
+├── oferta/                        tudo sobre Oferta, comparação e histórico de preços
 └── produto/                       tudo sobre Produto
     ├── Produto.java               entidade
     ├── ProdutoRepository.java     repository
@@ -81,7 +88,7 @@ backend/src/main/java/com/busca_facil/backend/
     └── ProdutoResponse.java       DTO de saída
 ```
 
-O código é agrupado **por funcionalidade** (*package by feature*), e não por tipo técnico (`controller/`, `service/`...). Quando chegarem Loja e Oferta (v0.2), cada uma terá seu próprio pacote (`loja/`, `oferta/`) com a mesma estrutura interna.
+O código é agrupado **por funcionalidade** (*package by feature*), e não por tipo técnico (`controller/`, `service/`...). Loja e Oferta (v0.2) têm cada uma seu pacote, com a mesma estrutura interna de `produto/`.
 
 Todos os pacotes ficam **abaixo** de `com.busca_facil.backend`. É o que permite ao `@SpringBootApplication` encontrar automaticamente entidades, repositories, services e controllers.
 
@@ -118,10 +125,13 @@ Todos os erros da API usam o formato **Problem Details** (RFC 9457), com `Conten
 
 | Situação | Status |
 |---|---|
-| Recurso inexistente | `404` |
-| Regra de negócio violada | `400` |
+| Recurso inexistente (qualquer subclasse de `RecursoNaoEncontradoException`) | `404` |
+| Regra de negócio violada (`IllegalArgumentException`) | `400` |
+| Conflito com o estado dos dados (`IllegalStateException`): loja com nome repetido, remover produto/loja com preços | `409` |
 | Validação de campos (traz o mapa `erros`) | `400` |
 | JSON malformado, id não numérico (erros do próprio Spring) | `400` |
+
+O `TratadorDeErros` tem `@Order(Ordered.HIGHEST_PRECEDENCE)`: com `spring.mvc.problemdetails.enabled=true` o Spring registra também o seu próprio tratador, e o nosso precisa ser consultado primeiro.
 
 ---
 
@@ -156,13 +166,13 @@ Detalhes: `docker-banco-e-testes.md`.
          ┌───────────────────────┐
          │ Contexto completo (1) │  a aplicação inicia?
          ├───────────────────────┤
-         │ Fatias (10)           │  @WebMvcTest (web), @DataJpaTest (banco)
+         │ Fatias (21)           │  @WebMvcTest (web), @DataJpaTest (banco, inclui integração service+H2)
          ├───────────────────────┤
-         │ Unitários (6)         │  Mockito, sem Spring: regras do service
+         │ Unitários (15)        │  Mockito, sem Spring: regras dos services
          └───────────────────────┘
 ```
 
-Muitos testes pequenos e rápidos na base; poucos testes amplos no topo. Todos rodam sem Docker.
+Muitos testes pequenos e rápidos na base; poucos testes amplos no topo. Todos rodam sem Docker. Total na v0.2: **37 testes**.
 
 ---
 
@@ -175,5 +185,8 @@ Muitos testes pequenos e rápidos na base; poucos testes amplos no topo. Todos r
 | DTOs separados da entidade | Contrato da API estável; sem vazar campos | Mantida |
 | Regras no service, não no controller | Reuso e testes isolados | Mantida |
 | `open-in-view=false` | Acesso ao banco só nas transações do service | Mantida |
+| Relacionamento só do lado `@ManyToOne` (sem `@OneToMany` em Produto/Loja) | Mais simples; consultas partem da oferta | Se surgir necessidade de navegar de produto para ofertas |
+| Comparação de preços calculada em Java (Streams) | Fácil de ler e testar | Com muitas ofertas por produto: consulta SQL |
+| Remover produto/loja com preços → 409 (sem cascade) | Não perder histórico por engano | Mantida |
 
-Próximas versões (`modelo-dados.md`): **v0.2** Loja e Oferta (primeiros relacionamentos `@ManyToOne`/`@OneToMany`), **v0.3** Usuario, **v0.4** Favorito.
+Próximas versões (`modelo-dados.md`): **v0.3** Usuario, **v0.4** Favorito.
