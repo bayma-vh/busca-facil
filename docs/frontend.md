@@ -28,6 +28,7 @@ Ao final você terá uma página em `http://localhost:5173` que **busca, lista, 
 15. [Commit, push e Pull Request](#15-commit-push-e-pull-request)
 16. [Problemas comuns](#16-problemas-comuns)
 17. [Próximos passos](#17-próximos-passos)
+18. [v0.2: lojas, comparação e histórico de preços](#18-v02-lojas-comparação-e-histórico-de-preços)
 
 ---
 
@@ -1078,7 +1079,110 @@ Um **Pull Request (PR)** é um pedido para juntar (*merge*) a sua branch em outr
 | Quando | O que entra no frontend |
 |---|---|
 | Opcional, já | Página de detalhe com **React Router** (biblioteca de navegação entre "páginas" sem recarregar) e testes de componentes com **Vitest** + **Testing Library** |
-| v0.2 (Loja e Oferta) | Tabela comparando o preço do produto em cada loja, destaque do menor preço e **gráfico do histórico** (ex.: biblioteca **Recharts**) usando `preco` + `data_coleta` das ofertas; novas rotas no proxy |
+| v0.2 (Loja e Oferta) | ✅ Feito (seção 18): comparação com destaque do menor preço, registro de preço, histórico em lista e seção de lojas. Fica para depois: **gráfico do histórico** (ex.: **Recharts**) |
 | v0.3 (Usuário) | Tela de login; aí será preciso configurar **CORS e autenticação no Spring** |
 | v0.4 (Favoritos) | Botão de favoritar |
 | Futuro | Colocar o frontend no `docker-compose.yml` e, se o time quiser, migrar para Next.js |
+
+---
+
+## 18. v0.2: lojas, comparação e histórico de preços
+
+A v0.2 do backend trouxe Loja e Oferta (veja `loja.md` e `oferta.md`). Esta seção mostra o que mudou na tela para usá-las. Branch: `feature/v0.2-frontend`.
+
+![Tela da v0.2](tela-v02.png)
+
+### 18.1 O que muda na tela
+
+- Cada cartão de produto ganha o botão **Preços**; o cartão aberto fica com a borda destacada.
+- O **painel de preços** mostra: a **comparação** (preço atual de cada loja; o menor em verde, com a etiqueta "menor preço"), um formulário para **registrar preço** (escolhe a loja e digita o valor, com vírgula ou ponto) e o **histórico** (todas as coletas, com botão para remover um preço digitado errado).
+- No fim da página, a seção **Lojas**: lista, cadastro (nome e site opcional) e remoção.
+- Erros da API aparecem como texto: 409 ao remover produto/loja com preços, nome de loja repetido; 400 com a mensagem do campo (ex.: "deve começar com http:// ou https://").
+
+| Arquivo | Situação |
+|---|---|
+| `vite.config.ts` | proxy também de `/lojas` e `/ofertas`; servidor em `127.0.0.1:5173` com `strictPort` |
+| `src/api.ts` | tipos `Loja`, `DadosLoja`, `Oferta`, `DadosOferta`; funções de lojas e ofertas; `formatarPreco` e `formatarData` |
+| `src/components/CartaoProduto.tsx` | botão "Preços" e prop `selecionado` |
+| `src/components/PainelPrecos.tsx` | **novo**: comparação, registro e histórico de um produto |
+| `src/components/GerenciarLojas.tsx` | **novo**: lista, cadastro e remoção de lojas |
+| `src/App.tsx` | estados `lojas` e `comPrecosAbertos`; carrega as lojas ao abrir |
+| `src/index.css` | estilos de painel, tabela, linha de formulário e histórico |
+
+### 18.2 Proxy: `/lojas` e `/ofertas`
+
+```ts
+proxy: {
+  '/produtos': 'http://localhost:8080',   // também cobre /produtos/{id}/precos e /ofertas
+  '/lojas': 'http://localhost:8080',
+  '/ofertas': 'http://localhost:8080',
+},
+```
+
+Sem a linha de `/lojas`, o próprio Vite responderia 404 a `GET /lojas`. A configuração só é lida na inicialização: **reinicie o `npm run dev`** depois de mudá-la.
+
+`host: '127.0.0.1'` faz o Vite escutar em IPv4. No Windows com Node 17+, `localhost` pode resolver só para `::1` (IPv6), e `http://127.0.0.1:5173` não responderia. `strictPort: true` faz o Vite falhar com erro claro se a porta 5173 estiver ocupada, em vez de pular para outra.
+
+### 18.3 `api.ts`: novas funções
+
+| Função | Requisição |
+|---|---|
+| `listarLojas()` | `GET /lojas` |
+| `criarLoja({nome, site})` | `POST /lojas`; site vazio vai como `null` (`site.trim() \|\| null`), porque o `@Pattern` do backend recusaria `""` |
+| `removerLoja(id)` | `DELETE /lojas/{id}` |
+| `registrarOferta({produtoId, lojaId, preco})` | `POST /ofertas` (sem data: o backend usa "agora") |
+| `removerOferta(id)` | `DELETE /ofertas/{id}` |
+| `compararPrecos(produtoId)` | `GET /produtos/{id}/precos` |
+| `historicoDePrecos(produtoId)` | `GET /produtos/{id}/ofertas` |
+
+Formatação no padrão brasileiro com a API **`Intl`** do navegador:
+
+- `formatarPreco(4299.9)` → `"R$ 4.299,90"` (`Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })`, criado uma vez só, fora da função).
+- `formatarData("2026-11-20T10:00:00")` → `"20/11/2026, 10:00"` (`toLocaleString('pt-BR', ...)`; o texto sem fuso é interpretado como horário local).
+
+### 18.4 `PainelPrecos`
+
+- **`Promise.all([compararPrecos(id), historicoDePrecos(id)])`** dispara as duas requisições **ao mesmo tempo** e espera as duas.
+- **`useEffect(..., [produto.id])`** carrega quando o painel aparece. O `App` também passa `key={produto.id}`: trocar de produto recria o painel do zero (estado antigo some), o mesmo truque do formulário da v0.1.
+- **`<select>` controlado** (`value` + `onChange`): o valor de um `<option>` é sempre texto, por isso `Number(lojaId)` antes de enviar.
+- **`preco.replace(',', '.')`**: quem digita no Brasil usa vírgula; `Number()` e o JSON usam ponto.
+- **`Object.values(e.erros)[0] ?? e.message`**: mostra o primeiro erro de campo do backend (ex.: "deve ter até 8 dígitos e 2 casas decimais") ou, se não houver, a mensagem geral. `??` = "se o da esquerda for `null`/`undefined`, use o da direita".
+- **`posicao === 0`** marca o menor preço: a API já devolve a comparação ordenada. A regra fica no backend; a tela não recalcula nada.
+- **`target="_blank" rel="noreferrer"`** no link da loja: abre em outra aba sem dar à página aberta acesso à nossa.
+
+### 18.5 `GerenciarLojas` e "elevar o estado"
+
+A lista de lojas é usada em dois lugares: na seção Lojas e no `<select>` do painel de preços. Por isso ela mora no **`App`** (o pai comum), e `GerenciarLojas` recebe `aoMudar`, uma função que o App passa para recarregar a lista depois de cadastrar ou remover. Esse padrão se chama ***lifting state up*** (elevar o estado): o estado fica num lugar só, e todos os filhos recebem a versão atual.
+
+### 18.6 Rodar e conferir
+
+Com o backend no ar (`docker compose up -d --build` na raiz):
+
+```bash
+cd frontend
+npm run lint     # oxlint: sem avisos
+npm run build    # tsc confere os tipos + vite gera dist/
+npm run dev      # http://127.0.0.1:5173
+```
+
+Não há dependência nova: não precisa de `npm install` se ele já foi feito na v0.1.
+
+Roteiro de teste (executado de forma automatizada num Chrome headless, 10/10 verificações ok em 03/12/2026):
+
+1. Cadastre uma loja sem site (ex.: **Magazine Luiza**): aparece com "sem site".
+2. Clique em **Preços** num produto que já tem preços: o menor aparece em verde.
+3. Registre `4099,00` numa loja: se for o menor, ela passa para o topo; o histórico ganha uma linha.
+4. Digite `10,999`: aparece "deve ter até 8 dígitos e 2 casas decimais".
+5. **Remover** o produto: "O produto tem preços registrados e não pode ser removido."
+6. Cadastre a loja `kabum` de novo: "Já existe uma loja com o nome "kabum"."
+7. Cadastre uma loja com site `www.x.com`: "deve começar com http:// ou https://".
+8. Remova uma loja com preços: "A loja tem preços registrados e não pode ser removida."
+
+### 18.7 Problemas comuns da v0.2
+
+| Sintoma | Causa | Solução |
+|---|---|---|
+| Seção Lojas mostra erro / 404 em `/lojas` | proxy sem `/lojas` ou `npm run dev` não reiniciado | seção 18.2 |
+| Cadastrar loja sem site dá "deve começar com http://" | o código mandou `""` em vez de `null` | use `criarLoja` do `api.ts` |
+| Horário da coleta 3 h adiantado | backend no Docker roda em UTC | limitação conhecida (ver `v0.2.md`) |
+| `Port 5173 is already in use` | outro `npm run dev` aberto (efeito do `strictPort`) | feche o outro terminal |

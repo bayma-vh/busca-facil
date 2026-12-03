@@ -24,8 +24,9 @@ Arquitetura em camadas: Controller (HTTP ↔ DTO, `@Valid`) → Service (regras 
 Padrão de testes: unitário do service com Mockito (`@ExtendWith(MockitoExtension.class)`, sem Spring); repository e integração com `@DataJpaTest` (+ `@Import` do service); controller com `@WebMvcTest` + `MockMvc` + `@MockitoBean`. No Boot 4 os pacotes mudaram: `org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest`, `org.springframework.boot.jpa.test.autoconfigure.TestEntityManager`, `org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest`, `org.springframework.test.context.bean.override.mockito.MockitoBean` (o antigo `@MockBean` não existe).
 
 - `backend/`: API em Java 25 + Spring Boot 4.1 (Web MVC, Data JPA, Validation, Lombok), pacote base `com.busca_facil.backend`.
-- `frontend/`: SPA em React 19 + TypeScript + Vite 8. Faz busca e CRUD de produtos consumindo a API via proxy (`/produtos` -> `localhost:8080`).
-- `docs/frontend.md`: guia passo a passo da criação e funcionamento do frontend.
+- `frontend/`: SPA em React 19 + TypeScript + Vite 8. Faz busca e CRUD de produtos, painel de preços (comparação, registro, histórico) e gestão de lojas, consumindo a API via proxy (`/produtos`, `/lojas`, `/ofertas` -> `localhost:8080`). O dev server escuta em `127.0.0.1:5173` (`strictPort`). Lista de lojas mora no `App` (estado elevado).
+- `docs/frontend.md`: guia passo a passo da criação e funcionamento do frontend (seção 18 = v0.2).
+- `docs/v0.2.md`: visão completa da v0.2 (implementações, como rodar e usar); `docs/v0.1.md` é o equivalente da v0.1.
 - `docs/loja.md`, `docs/oferta.md`: componentes da v0.2.
 - `docs/modelo-dados.md`: modelo de dados planejado e em qual versão cada entidade entra. Produto (v0.1), Loja e Oferta (v0.2), Usuario (v0.3), Favorito (v0.4). Siga esse roteiro ao criar entidades.
 - O README cita PostgreSQL, mas **o banco usado de fato é MySQL 8** (docker-compose + `mysql-connector-j`).
