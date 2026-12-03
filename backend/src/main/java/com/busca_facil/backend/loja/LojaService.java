@@ -40,15 +40,19 @@ public class LojaService {
         return repository.save(loja);
     }
 
+    // A ORDEM importa: valida e checa o nome ANTES de alterar a entidade gerenciada.
+    // Se alterássemos "existente" primeiro, a consulta existsBy... dispararia o auto-flush do
+    // Hibernate (ele envia mudanças pendentes antes de consultar a mesma tabela): o UPDATE sairia
+    // antes da checagem, bateria no índice UNIQUE e viraria erro 500 em vez de 409.
     @Transactional
     public Loja atualizar(Long id, Loja dados) {
         Loja existente = buscarPorId(id);
+        normalizarEValidar(dados);
+        if (repository.existsByNomeIgnoreCaseAndIdNot(dados.getNome(), id)) {
+            throw new IllegalStateException("Já existe uma loja com o nome \"" + dados.getNome() + "\".");
+        }
         existente.setNome(dados.getNome());
         existente.setSite(dados.getSite());
-        normalizarEValidar(existente);
-        if (repository.existsByNomeIgnoreCaseAndIdNot(existente.getNome(), id)) {
-            throw new IllegalStateException("Já existe uma loja com o nome \"" + existente.getNome() + "\".");
-        }
         return existente; // dirty checking: o UPDATE sai sozinho no fim da transação
     }
 
