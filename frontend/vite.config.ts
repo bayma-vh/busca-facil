@@ -12,9 +12,12 @@ export default defineConfig({
     // Se a 5173 estiver ocupada, falha com erro claro em vez de pular para outra porta.
     strictPort: true,
     proxy: {
-      // Toda requisição que começa com /produtos é repassada ao backend Spring.
+      // Toda requisição que começa com estes caminhos é repassada ao backend Spring.
       // Assim o navegador só conversa com o Vite (mesma origem) e não há bloqueio de CORS.
+      // /produtos também cobre /produtos/{id}/precos e /produtos/{id}/ofertas.
       '/produtos': 'http://localhost:8080',
+      '/lojas': 'http://localhost:8080',
+      '/ofertas': 'http://localhost:8080',
     },
   },
 })
