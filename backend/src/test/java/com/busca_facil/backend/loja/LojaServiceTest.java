@@ -15,12 +15,17 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import com.busca_facil.backend.oferta.OfertaRepository;
+
 // Teste unitário do LojaService: Mockito, sem Spring e sem banco.
 @ExtendWith(MockitoExtension.class)
 class LojaServiceTest {
 
     @Mock
     private LojaRepository repository;
+
+    @Mock
+    private OfertaRepository ofertaRepository;
 
     @InjectMocks
     private LojaService service;
@@ -56,6 +61,16 @@ class LojaServiceTest {
         Loja resultado = service.atualizar(1L, loja("Kabum", "https://www.kabum.com.br"));
 
         assertThat(resultado.getSite()).isEqualTo("https://www.kabum.com.br");
+    }
+
+    @Test
+    void removerLojaComOfertasLancaExcecaoENaoApaga() {
+        when(repository.existsById(1L)).thenReturn(true);
+        when(ofertaRepository.existsByLojaId(1L)).thenReturn(true);
+
+        assertThatThrownBy(() -> service.remover(1L))
+                .isInstanceOf(IllegalStateException.class);
+        verify(repository, never()).deleteById(any());
     }
 
     private Loja loja(String nome, String site) {

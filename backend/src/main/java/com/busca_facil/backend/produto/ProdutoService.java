@@ -5,17 +5,21 @@ import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.busca_facil.backend.oferta.OfertaRepository;
+
 // @Service: o Spring cria um único objeto (bean) desta classe e o injeta onde for pedido.
 // Aqui ficam as REGRAS DE NEGÓCIO; o acesso ao banco é delegado ao repository.
 @Service
 public class ProdutoService {
 
     private final ProdutoRepository repository;
+    private final OfertaRepository ofertaRepository;
 
-    // Injeção de dependência pelo construtor: o Spring passa o ProdutoRepository.
+    // Injeção de dependência pelo construtor: o Spring passa os repositories.
     // Com um único construtor, nem é preciso @Autowired.
-    public ProdutoService(ProdutoRepository repository) {
+    public ProdutoService(ProdutoRepository repository, OfertaRepository ofertaRepository) {
         this.repository = repository;
+        this.ofertaRepository = ofertaRepository;
     }
 
     @Transactional(readOnly = true)
@@ -61,6 +65,10 @@ public class ProdutoService {
     public void remover(Long id) {
         if (!repository.existsById(id)) {
             throw new ProdutoNaoEncontradoException(id);
+        }
+        // Produto com preços registrados não pode ser removido: perderíamos o histórico.
+        if (ofertaRepository.existsByProdutoId(id)) {
+            throw new IllegalStateException("O produto tem preços registrados e não pode ser removido.");
         }
         repository.deleteById(id);
     }

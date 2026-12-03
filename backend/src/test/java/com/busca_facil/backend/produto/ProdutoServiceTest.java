@@ -16,6 +16,8 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import com.busca_facil.backend.oferta.OfertaRepository;
+
 // Teste UNITÁRIO: sem Spring e sem banco. O repository é um "mock" (objeto falso)
 // cujas respostas o próprio teste define. Testamos só as regras do Service.
 @ExtendWith(MockitoExtension.class)
@@ -23,6 +25,9 @@ class ProdutoServiceTest {
 
     @Mock
     private ProdutoRepository repository;   // falso, criado pelo Mockito
+
+    @Mock
+    private OfertaRepository ofertaRepository;   // v0.2: o service agora também depende dele
 
     @InjectMocks
     private ProdutoService service;         // real, recebe o mock no construtor
@@ -87,6 +92,17 @@ class ProdutoServiceTest {
 
         assertThatThrownBy(() -> service.remover(7L))
                 .isInstanceOf(ProdutoNaoEncontradoException.class);
+        verify(repository, never()).deleteById(any());
+    }
+
+    @Test
+    void removerProdutoComOfertasLancaExcecaoENaoApaga() {
+        when(repository.existsById(1L)).thenReturn(true);
+        when(ofertaRepository.existsByProdutoId(1L)).thenReturn(true);
+
+        assertThatThrownBy(() -> service.remover(1L))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("preços registrados");
         verify(repository, never()).deleteById(any());
     }
 

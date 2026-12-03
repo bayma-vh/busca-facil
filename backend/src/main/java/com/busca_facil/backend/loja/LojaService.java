@@ -5,14 +5,18 @@ import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.busca_facil.backend.oferta.OfertaRepository;
+
 // Regras de negócio de Loja. Mesmo formato do ProdutoService.
 @Service
 public class LojaService {
 
     private final LojaRepository repository;
+    private final OfertaRepository ofertaRepository;
 
-    public LojaService(LojaRepository repository) {
+    public LojaService(LojaRepository repository, OfertaRepository ofertaRepository) {
         this.repository = repository;
+        this.ofertaRepository = ofertaRepository;
     }
 
     @Transactional(readOnly = true)
@@ -48,10 +52,14 @@ public class LojaService {
         return existente; // dirty checking: o UPDATE sai sozinho no fim da transação
     }
 
+    // Uma loja com ofertas não pode sumir: o histórico de preços perderia a referência.
     @Transactional
     public void remover(Long id) {
         if (!repository.existsById(id)) {
             throw new LojaNaoEncontradaException(id);
+        }
+        if (ofertaRepository.existsByLojaId(id)) {
+            throw new IllegalStateException("A loja tem preços registrados e não pode ser removida.");
         }
         repository.deleteById(id);
     }
