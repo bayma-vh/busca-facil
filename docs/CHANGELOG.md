@@ -8,9 +8,32 @@ O formato segue a ideia do [Keep a Changelog](https://keepachangelog.com/pt-BR/1
 
 ## [Não lançado]
 
-### Planejado: v0.2
-- Entidades **Loja** e **Oferta**, com relacionamentos (um produto tem várias ofertas; uma loja tem várias ofertas).
-- Comparação de preços e exibição do menor preço.
+### Planejado: v0.3
+- Entidade **Usuario** (cadastro e login).
+
+---
+
+## [v0.2] - 2026-12-03
+
+Lojas, comparação de preços entre lojas e histórico de preços. Branches `feature/v0.2-backend` e `feature/v0.2-frontend`.
+
+### Adicionado
+- **Loja** (pacote `loja/`): entidade com nome único, CRUD REST em `/lojas`, validação do site com `@Pattern`.
+- **Oferta** (pacote `oferta/`): cada oferta é uma observação de preço (produto, loja, preço `DECIMAL(10,2)`, data da coleta). Primeiro relacionamento `@ManyToOne` do projeto, com `FetchType.LAZY` e `@EntityGraph`.
+- Rotas `POST /ofertas`, `GET /ofertas/{id}`, `DELETE /ofertas/{id}`.
+- **Comparação de preços** `GET /produtos/{id}/precos`: preço mais recente de cada loja, do menor para o maior.
+- **Histórico de preços** `GET /produtos/{id}/ofertas`: todas as coletas, da mais recente para a mais antiga.
+- `RecursoNaoEncontradoException` (classe mãe abstrata de todos os 404) e resposta **409 Conflict** para `IllegalStateException`.
+- `config/RelogioConfig`: `Clock` como bean, para testes com relógio fixo.
+- 20 testes novos (37 no total).
+
+### Alterado
+- `DELETE /produtos/{id}` e `DELETE /lojas/{id}` devolvem **409** quando há preços registrados (antes do bloqueio, a FK causaria 500).
+- `ProdutoNaoEncontradoException` passa a herdar de `RecursoNaoEncontradoException`.
+
+### Corrigido
+- `TratadorDeErros` com `@Order(Ordered.HIGHEST_PRECEDENCE)`: com `spring.mvc.problemdetails.enabled=true`, o tratador padrão do Spring respondia antes e os erros de validação perdiam o mapa `erros`. Os testes agora usam a mesma propriedade para reproduzir a produção.
+- `PUT /lojas/{id}` com o nome de outra loja devolvia **500** (auto-flush do Hibernate enviava o `UPDATE` antes da checagem); agora devolve **409**.
 
 ---
 

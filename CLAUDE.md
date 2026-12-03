@@ -17,22 +17,23 @@ Quando o usuário pedir o próximo componente, siga este modelo:
 
 ## Sobre o projeto
 
-Busca Fácil: plataforma de busca e comparação de preços de produtos entre lojas. É um projeto de estudo (APIs REST, banco de dados, arquitetura). Fase atual: **v0.1 concluída e mesclada em `desenvolvimento`** (PR #1 backend, PR #2 frontend). Backend: CRUD de Produto completo (pacote `produto/`): entidade, repository, service, controller REST em `/produtos` e DTOs (`record`s `ProdutoRequest`/`ProdutoResponse`). Frontend: SPA com busca e CRUD de produtos. Próximo marco: v0.2 (Loja, Oferta).
+Busca Fácil: plataforma de busca e comparação de preços de produtos entre lojas. É um projeto de estudo (APIs REST, banco de dados, arquitetura). Fase atual: **v0.2 implementada** nas branches `feature/v0.2-backend` e `feature/v0.2-frontend` (ainda sem push/PR; a v0.1 já está em `desenvolvimento`). Backend: pacotes `produto/` (CRUD em `/produtos`), `loja/` (CRUD em `/lojas`, nome único) e `oferta/` (`/ofertas`, comparação `GET /produtos/{id}/precos`, histórico `GET /produtos/{id}/ofertas`), mais `config/RelogioConfig` (bean `Clock`). Oferta tem `@ManyToOne` LAZY para Produto e Loja; o `OfertaRepository` usa `@EntityGraph` para evitar `LazyInitializationException` (com `open-in-view=false`). Histórico é append-only (sem atualizar oferta). Próximo marco: v0.3 (Usuario).
 
-Arquitetura em camadas: Controller (HTTP ↔ DTO, `@Valid`) → Service (regras de negócio, `@Transactional`, injeção por construtor; `atualizar` usa dirty checking, sem `save`) → Repository (Spring Data JPA). Exceções de negócio são `RuntimeException` (ex.: `ProdutoNaoEncontradoException`, `IllegalArgumentException`) e viram HTTP no `erro/TratadorDeErros` (`@RestControllerAdvice`, formato `ProblemDetail`/RFC 9457: 404, 400, 400 com mapa `erros` por campo). Nunca expor a entidade na API; usar DTOs. Organização por funcionalidade: cada entidade tem seu pacote; o pacote `erro/` é compartilhado.
+Arquitetura em camadas: Controller (HTTP ↔ DTO, `@Valid`) → Service (regras de negócio, `@Transactional`, injeção por construtor; `atualizar` usa dirty checking, sem `save`) → Repository (Spring Data JPA). Exceções de negócio são `RuntimeException` e viram HTTP no `erro/TratadorDeErros` (`@RestControllerAdvice` com `@Order(HIGHEST_PRECEDENCE)`, formato `ProblemDetail`/RFC 9457): subclasses de `erro/RecursoNaoEncontradoException` → 404; `IllegalArgumentException` → 400; `IllegalStateException` → 409 (nome de loja repetido, remover produto/loja com preços); validação → 400 com mapa `erros` por campo. Ao atualizar, valide/cheque conflitos **antes** de alterar a entidade gerenciada (senão o auto-flush do Hibernate envia o UPDATE antes da checagem). Nunca expor a entidade na API; usar DTOs. Organização por funcionalidade: cada entidade tem seu pacote; os pacotes `erro/` e `config/` são compartilhados.
 
 Padrão de testes: unitário do service com Mockito (`@ExtendWith(MockitoExtension.class)`, sem Spring); repository e integração com `@DataJpaTest` (+ `@Import` do service); controller com `@WebMvcTest` + `MockMvc` + `@MockitoBean`. No Boot 4 os pacotes mudaram: `org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest`, `org.springframework.boot.jpa.test.autoconfigure.TestEntityManager`, `org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest`, `org.springframework.test.context.bean.override.mockito.MockitoBean` (o antigo `@MockBean` não existe).
 
 - `backend/`: API em Java 25 + Spring Boot 4.1 (Web MVC, Data JPA, Validation, Lombok), pacote base `com.busca_facil.backend`.
 - `frontend/`: SPA em React 19 + TypeScript + Vite 8. Faz busca e CRUD de produtos consumindo a API via proxy (`/produtos` -> `localhost:8080`).
 - `docs/frontend.md`: guia passo a passo da criação e funcionamento do frontend.
+- `docs/loja.md`, `docs/oferta.md`: componentes da v0.2.
 - `docs/modelo-dados.md`: modelo de dados planejado e em qual versão cada entidade entra. Produto (v0.1), Loja e Oferta (v0.2), Usuario (v0.3), Favorito (v0.4). Siga esse roteiro ao criar entidades.
 - O README cita PostgreSQL, mas **o banco usado de fato é MySQL 8** (docker-compose + `mysql-connector-j`).
 
 ## Fluxo de branches
 
 - Branch principal / alvo de PRs: `desenvolvimento`.
-- Uma branch por versão e camada, criada a partir de `desenvolvimento` (ex.: `feature/v0.1-backend`, `feature/v0.1-frontend`, já mescladas). A próxima é a da v0.2.
+- Uma branch por versão e camada, criada a partir de `desenvolvimento` (ex.: `feature/v0.1-backend`, `feature/v0.1-frontend`, já mescladas). A v0.2 está em `feature/v0.2-backend` e `feature/v0.2-frontend` (esta criada a partir da do backend, porque a API nova ainda não foi mesclada).
 
 ## Comandos
 
@@ -82,5 +83,6 @@ Particularidades deste ambiente (Windows):
   - **Dentro do Docker:** o compose define `SPRING_DATASOURCE_URL` apontando para `mysql:3306`, e essa variável sobrescreve o padrão.
 - `spring.jpa.hibernate.ddl-auto=update`: o Hibernate cria e altera as tabelas a partir das classes `@Entity`. Não há migrations (Flyway/Liquibase).
 - `spring.jpa.open-in-view=false` (acesso ao banco só dentro das transações do service) e `spring.mvc.problemdetails.enabled=true` (erros padrão do Spring também em Problem Details).
-- Testes **não usam o MySQL**: `backend/src/test/resources/application.properties` substitui o principal (vem antes no classpath) e aponta para o H2 em memória (`MODE=MySQL`, `ddl-auto=create-drop`). O `.env` não é importado nos testes. `./mvnw test` funciona sem Docker.
+- Testes **não usam o MySQL**: `backend/src/test/resources/application.properties` substitui o principal (vem antes no classpath) e aponta para o H2 em memória (`MODE=MySQL`, `ddl-auto=create-drop`). Ele repete `spring.mvc.problemdetails.enabled=true` para os testes reproduzirem o tratador de erros de produção. O `.env` não é importado nos testes. `./mvnw test` funciona sem Docker (37 testes na v0.2). Atenção: o índice UNIQUE do H2 diferencia maiúsculas; o do MySQL não.
+- Dentro do Docker a JVM roda em UTC: `LocalDateTime.now()` (data da coleta sem data informada) fica 3 h à frente do horário de Brasília. Limitação conhecida da v0.2.
 - O `backend/Dockerfile` usa build multi-stage (Maven + Temurin 25 → JRE 25). Ao mudar `java.version` no `pom.xml`, atualize também as imagens do Dockerfile.
