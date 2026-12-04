@@ -1,0 +1,77 @@
+# Pipeline de Integração Contínua (CI) do Busca Fácil.
+# O GitHub Actions lê este arquivo e, a cada push ou pull request,
+# compila o projeto e roda os testes automatizados.
+name: CI
+
+on:
+  push:
+    branches: [desenvolvimento, main]
+  pull_request:
+    branches: [desenvolvimento, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend (build + testes)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Baixar o código do repositório
+        uses: actions/checkout@v7
+
+      - name: Instalar o Java 25 (Temurin) com cache do Maven
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+          cache-dependency-path: backend/pom.xml
+
+      - name: Compilar, rodar os testes e empacotar o .jar
+        run: ./mvnw -B -ntp verify
+
+      - name: Guardar os relatórios dos testes
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: relatorios-testes-backend
+          path: backend/target/surefire-reports/
+          if-no-files-found: ignore
+
+  frontend:
+    name: Frontend (lint + testes + build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - name: Baixar o código do repositório
+        uses: actions/checkout@v7
+
+      - name: Instalar o Node.js 22 com cache do npm
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Instalar as dependências (exatamente as do package-lock.json)
+        run: npm ci
+
+      - name: Checar boas práticas (oxlint)
+        run: npm run lint
+
+      - name: Rodar os testes (se o script "test" existir)
+        run: npm run test --if-present
+
+      - name: Checar tipos e gerar o build de produção
+        run: npm run build
