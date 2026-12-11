@@ -4,10 +4,13 @@ import {
   compararPrecos,
   criarLoja,
   criarProduto,
+  entrar,
   ErroApi,
+  EVENTO_SESSAO_EXPIRADA,
   formatarData,
   formatarPreco,
   historicoDePrecos,
+  lerSessao,
   listarLojas,
   listarProdutos,
   registrarOferta,
@@ -206,6 +209,55 @@ describe('api', () => {
         message: 'Erro 502 ao falar com o servidor.',
         erros: {},
       })
+    })
+  })
+
+  describe('sessão (v0.3)', () => {
+    const usuario = { id: 1, nome: 'Victor', email: 'victor@email.com' }
+
+    it('guarda a sessão no login e passa a enviar o token no cabeçalho Authorization', async () => {
+      fetchMock.mockResolvedValueOnce(
+        respostaJson({ token: 'abc.def.ghi', tipo: 'Bearer', expiraEmSegundos: 7200, usuario }),
+      )
+
+      const sessao = await entrar('victor@email.com', 'senhaSegura123')
+
+      expect(sessao).toEqual({ token: 'abc.def.ghi', usuario })
+      expect(lerSessao()).toEqual({ token: 'abc.def.ghi', usuario })
+      expect(fetchMock).toHaveBeenCalledWith('/auth/login', {
+        method: 'POST',
+        body: JSON.stringify({ email: 'victor@email.com', senha: 'senhaSegura123' }),
+        headers: { 'Content-Type': 'application/json' },
+      })
+
+      // Depois do login, toda requisição leva o token.
+      fetchMock.mockResolvedValueOnce(respostaJson({ id: 5, nome: 'Kabum', site: null }, 201))
+      await criarLoja({ nome: 'Kabum', site: '' })
+
+      expect(fetchMock).toHaveBeenLastCalledWith(
+        '/lojas',
+        expect.objectContaining({
+          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer abc.def.ghi' },
+        }),
+      )
+    })
+
+    it('401 com token enviado apaga a sessão e dispara o evento de sessão expirada', async () => {
+      localStorage.setItem('busca-facil:sessao', JSON.stringify({ token: 'vencido', usuario }))
+      const ouvinte = vi.fn()
+      window.addEventListener(EVENTO_SESSAO_EXPIRADA, ouvinte)
+      fetchMock.mockResolvedValueOnce(
+        respostaJson({ detail: 'Token inválido ou expirado. Entre novamente.' }, 401),
+      )
+
+      await expect(criarLoja({ nome: 'Kabum', site: '' })).rejects.toMatchObject({
+        status: 401,
+        message: 'Token inválido ou expirado. Entre novamente.',
+      })
+      expect(lerSessao()).toBeNull()
+      expect(ouvinte).toHaveBeenCalledTimes(1)
+
+      window.removeEventListener(EVENTO_SESSAO_EXPIRADA, ouvinte)
     })
   })
 

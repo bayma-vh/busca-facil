@@ -3,17 +3,22 @@ import {
   atualizarProduto,
   criarProduto,
   ErroApi,
+  EVENTO_SESSAO_EXPIRADA,
+  lerSessao,
   listarLojas,
   listarProdutos,
   removerProduto,
+  sair,
   type DadosProduto,
   type Loja,
   type Produto,
+  type Sessao,
 } from './api'
 import BarraDeBusca from './components/BarraDeBusca'
 import CartaoProduto from './components/CartaoProduto'
 import FormularioProduto from './components/FormularioProduto'
 import GerenciarLojas from './components/GerenciarLojas'
+import PainelLogin from './components/PainelLogin'
 import PainelPrecos from './components/PainelPrecos'
 
 const MENSAGEM_SEM_BACKEND =
@@ -28,6 +33,8 @@ export default function App() {
   const [emEdicao, setEmEdicao] = useState<Produto | null>(null)
   const [lojas, setLojas] = useState<Loja[]>([])
   const [comPrecosAbertos, setComPrecosAbertos] = useState<Produto | null>(null)
+  // v0.3: quem está logado. Começa com o que estiver salvo no navegador (login de antes).
+  const [sessao, setSessao] = useState<Sessao | null>(lerSessao)
 
   async function carregar(nome: string) {
     setCarregando(true)
@@ -52,6 +59,22 @@ export default function App() {
       .then(setLojas)
       .catch(() => setErro(MENSAGEM_SEM_BACKEND))
   }, [])
+
+  // v0.3: quando o api.ts avisa que o token expirou, volta a mostrar o formulário de login.
+  // O "return" remove o ouvinte quando o App sai da tela (boa prática de efeitos com eventos).
+  useEffect(() => {
+    const expirou = () => {
+      setSessao(null)
+      setErro('Sua sessão expirou. Entre novamente para continuar.')
+    }
+    window.addEventListener(EVENTO_SESSAO_EXPIRADA, expirou)
+    return () => window.removeEventListener(EVENTO_SESSAO_EXPIRADA, expirou)
+  }, [])
+
+  function encerrarSessao() {
+    sair()
+    setSessao(null)
+  }
 
   async function carregarLojas() {
     setLojas(await listarLojas())
@@ -90,6 +113,18 @@ export default function App() {
       <header>
         <h1>Busca Fácil</h1>
         <p>Pesquise produtos, compare preços entre lojas e acompanhe o histórico.</p>
+        {/* v0.3: logado, mostra o nome e o botão Sair; senão, o formulário de login. */}
+        {sessao ? (
+          <div className="sessao">
+            <span>Olá, <strong>{sessao.usuario.nome}</strong></span>
+            <button type="button" className="secundario pequeno" onClick={encerrarSessao}>Sair</button>
+          </div>
+        ) : (
+          <>
+            <p className="dica">Entre para cadastrar, alterar e remover dados. A consulta é livre.</p>
+            <PainelLogin aoEntrar={(nova) => { setSessao(nova); setErro(null) }} />
+          </>
+        )}
       </header>
 
       <BarraDeBusca aoBuscar={buscar} />

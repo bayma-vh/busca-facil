@@ -88,3 +88,10 @@ tr.menor-preco td { background: #eaf7ee; font-weight: 600; }
   display: grid; grid-template-columns: 9rem 1fr auto auto; gap: .75rem; align-items: center;
   padding: .35rem 0; border-bottom: 1px solid var(--borda);
 }
+
+/* ---------- v0.3: login ---------- */
+.login { display: flex; gap: .5rem; flex-wrap: wrap; margin-bottom: 1rem; }
+.login input { flex: 1; min-width: 9rem; width: auto; }
+.login .erro { flex-basis: 100%; margin: 0; }
+.sessao { display: flex; gap: .75rem; align-items: center; margin-bottom: 1rem; }
+.dica { font-size: .9rem; }

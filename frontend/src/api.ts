@@ -29,12 +29,65 @@ export class ErroApi extends Error {
   }
 }
 
+// ---------- v0.3: sessão (token de login) ----------
+
+// Igual ao UsuarioResponse do Java.
+export type Usuario = {
+  id: number
+  nome: string
+  email: string
+}
+
+// O que guardamos depois do login: o token JWT e quem está logado.
+export type Sessao = {
+  token: string
+  usuario: Usuario
+}
+
+// localStorage = um "armazenamento chave-valor" do navegador que sobrevive a recarregar a página.
+// Guardamos a sessão como texto JSON nesta chave.
+const CHAVE_SESSAO = 'busca-facil:sessao'
+
+// Nome do evento que avisa o App que o token expirou (ver requisitar).
+export const EVENTO_SESSAO_EXPIRADA = 'busca-facil:sessao-expirada'
+
+export function lerSessao(): Sessao | null {
+  const texto = localStorage.getItem(CHAVE_SESSAO)
+  if (!texto) return null
+  try {
+    return JSON.parse(texto) as Sessao
+  } catch {
+    return null // conteúdo estragado: trata como "não logado"
+  }
+}
+
+function salvarSessao(sessao: Sessao) {
+  localStorage.setItem(CHAVE_SESSAO, JSON.stringify(sessao))
+}
+
+export function sair() {
+  localStorage.removeItem(CHAVE_SESSAO)
+}
+
 // Função central: faz a requisição e transforma respostas de erro em ErroApi.
 async function requisitar<T>(url: string, opcoes: RequestInit = {}): Promise<T> {
+  // Se houver alguém logado, manda o token em TODA requisição, no cabeçalho
+  //   Authorization: Bearer <token>
+  // O backend só exige o token nas escritas, mas enviar sempre é mais simples e não atrapalha.
+  const sessao = lerSessao()
+  const autorizacao: Record<string, string> = sessao ? { Authorization: `Bearer ${sessao.token}` } : {}
+
   const resposta = await fetch(url, {
     ...opcoes,
-    headers: { 'Content-Type': 'application/json', ...opcoes.headers },
+    headers: { 'Content-Type': 'application/json', ...autorizacao, ...opcoes.headers },
   })
+
+  // 401 com token enviado = o token venceu (2 h) ou é inválido. Apagamos a sessão e avisamos o App,
+  // que volta a mostrar o formulário de login.
+  if (resposta.status === 401 && sessao) {
+    sair()
+    window.dispatchEvent(new Event(EVENTO_SESSAO_EXPIRADA))
+  }
 
   if (!resposta.ok) {
     // Tenta ler o corpo do erro; se não for JSON (ex.: backend fora do ar), usa uma mensagem genérica.
@@ -49,6 +102,26 @@ async function requisitar<T>(url: string, opcoes: RequestInit = {}): Promise<T> 
   // 204 No Content (remoção) não tem corpo para ler.
   if (resposta.status === 204) return undefined as T
   return resposta.json()
+}
+
+// POST /auth/login: confere e-mail e senha; se der certo, guarda a sessão.
+export async function entrar(email: string, senha: string): Promise<Sessao> {
+  const resposta = await requisitar<{ token: string; usuario: Usuario }>('/auth/login', {
+    method: 'POST',
+    body: JSON.stringify({ email, senha }),
+  })
+  const sessao = { token: resposta.token, usuario: resposta.usuario }
+  salvarSessao(sessao)
+  return sessao
+}
+
+// POST /auth/cadastro e, em seguida, login automático com a mesma senha.
+export async function cadastrar(nome: string, email: string, senha: string): Promise<Sessao> {
+  await requisitar<Usuario>('/auth/cadastro', {
+    method: 'POST',
+    body: JSON.stringify({ nome, email, senha }),
+  })
+  return entrar(email, senha)
 }
 
 export function listarProdutos(nome = ''): Promise<Produto[]> {
