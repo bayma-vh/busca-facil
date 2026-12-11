@@ -18,6 +18,8 @@ export default defineConfig({
       '/produtos': 'http://localhost:8080',
       '/lojas': 'http://localhost:8080',
       '/ofertas': 'http://localhost:8080',
+      // v0.3: cadastro, login e /auth/eu.
+      '/auth': 'http://localhost:8080',
     },
   },
 })

@@ -29,6 +29,7 @@ Usuários e login com JWT. Branches `feature/v0.3-backend` e `feature/v0.3-front
 - Variável `JWT_SEGREDO` no `.env`, `.env.example` e `docker-compose.yml`.
 - 12 testes novos no backend (53 no total).
 - `docs/autenticacao.md`.
+- Frontend: formulário **Entrar / Criar conta** (`PainelLogin`), "Olá, nome" e **Sair**; token no `localStorage`, enviado em `Authorization: Bearer`; 401 com token apaga a sessão. Proxy `/auth` no Vite. 6 testes novos (48 no total). `docs/frontend.md` seção 19.
 
 ### Alterado
 - Testes `@WebMvcTest` importam o `SegurancaConfig` e usam `.with(jwt())` nas escritas.

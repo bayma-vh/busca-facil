@@ -1,6 +1,6 @@
 # Testes automatizados do Front-end (Busca Fácil)
 
-Este documento explica, passo a passo e em linguagem simples, como funcionam os **42 testes automatizados** criados para o front-end do **Busca Fácil**, quais ferramentas são usadas, por que cada escolha foi feita e o que cada teste verifica.
+Este documento explica, passo a passo e em linguagem simples, como funcionam os **42 testes automatizados** (da v0.2; a v0.3 acrescentou 6, de login e sessão, descritos em [`frontend.md`](frontend.md), seção 19.5, total de **48**) criados para o front-end do **Busca Fácil**, quais ferramentas são usadas, por que cada escolha foi feita e o que cada teste verifica.
 
 ---
 

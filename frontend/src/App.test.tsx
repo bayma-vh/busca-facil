@@ -162,4 +162,31 @@ describe('App', () => {
 
     expect(await screen.findByText('Produto possui preços registrados.')).toBeInTheDocument()
   })
+
+  it('v0.3: mostra o login sem sessão e o nome do usuário com sessão salva', async () => {
+    const { unmount } = render(<App />)
+    await screen.findByRole('heading', { name: 'Cafeteira' })
+
+    // Sem sessão: formulário de login e nenhum botão Sair.
+    expect(screen.getByRole('form', { name: 'Entrar' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Sair' })).not.toBeInTheDocument()
+    unmount()
+
+    // Com uma sessão salva (login de antes), o App já abre logado.
+    localStorage.setItem(
+      'busca-facil:sessao',
+      JSON.stringify({ token: 'abc', usuario: { id: 1, nome: 'Victor', email: 'victor@email.com' } }),
+    )
+    const user = userEvent.setup()
+    render(<App />)
+    await screen.findByRole('heading', { name: 'Cafeteira' })
+
+    expect(screen.getByText('Victor')).toBeInTheDocument()
+    expect(screen.queryByRole('form', { name: 'Entrar' })).not.toBeInTheDocument()
+
+    // Sair apaga a sessão e volta o formulário.
+    await user.click(screen.getByRole('button', { name: 'Sair' }))
+    expect(screen.getByRole('form', { name: 'Entrar' })).toBeInTheDocument()
+    expect(localStorage.getItem('busca-facil:sessao')).toBeNull()
+  })
 })

@@ -1186,3 +1186,79 @@ Roteiro de teste (executado de forma automatizada num Chrome headless, 10/10 ver
 | Cadastrar loja sem site dá "deve começar com http://" | o código mandou `""` em vez de `null` | use `criarLoja` do `api.ts` |
 | Horário da coleta 3 h adiantado | backend no Docker roda em UTC | limitação conhecida (ver `v0.2.md`) |
 | `Port 5173 is already in use` | outro `npm run dev` aberto (efeito do `strictPort`) | feche o outro terminal |
+
+## 19. v0.3: login (Entrar / Criar conta / Sair)
+
+Na v0.3 o backend passou a exigir login para **criar, alterar e remover** (a leitura continua livre). Sem token, toda escrita volta **401** "Faça login para continuar.". O frontend ganhou um formulário de login, envia o token em cada requisição e trata o token vencido. A parte do backend está em [`autenticacao.md`](autenticacao.md).
+
+### 19.1 O que muda na tela
+
+- **Sem sessão:** no topo aparecem a dica "Entre para cadastrar, alterar e remover dados. A consulta é livre." e o formulário **Entrar**, com o botão **Criar conta**, que troca o formulário para o modo cadastro (campo "Seu nome" a mais).
+- **Com sessão:** o topo mostra "Olá, **nome**" e o botão **Sair**.
+- Os formulários de produto, preço e loja continuam visíveis sem login; tentar salvar mostra a mensagem do backend ("Faça login para continuar.").
+- Se o token vencer (2 h), a próxima escrita volta 401, a sessão é apagada e aparece "Sua sessão expirou. Entre novamente para continuar.".
+
+### 19.2 Proxy: `/auth`
+
+Em `vite.config.ts`, uma linha a mais no `proxy`: `'/auth': 'http://localhost:8080'`. Sem ela, `POST /auth/login` iria para o próprio Vite e voltaria 404. Depois de mudar o `vite.config.ts`, reinicie o `npm run dev`.
+
+### 19.3 `api.ts`: sessão e token
+
+| Item | O que faz |
+|---|---|
+| `type Usuario`, `type Sessao` | Espelham o `UsuarioResponse` do Java e o que guardamos após o login (`token` + `usuario`) |
+| `lerSessao()` / `sair()` | Leem e apagam a sessão no **`localStorage`** (chave `busca-facil:sessao`) |
+| `entrar(email, senha)` | `POST /auth/login`; guarda a sessão |
+| `cadastrar(nome, email, senha)` | `POST /auth/cadastro` e, em seguida, `entrar` (cria a conta e já entra) |
+| `requisitar` | Com sessão, envia `Authorization: Bearer <token>` em **toda** requisição. Um **401 com token enviado** apaga a sessão e dispara o evento `EVENTO_SESSAO_EXPIRADA` |
+
+- **`localStorage`**: armazenamento chave-valor do navegador, por site, que sobrevive a recarregar a página e a fechar o navegador. Para vê-lo: F12 → Application → Local Storage → `http://127.0.0.1:5173`.
+- **Por que um evento** (`window.dispatchEvent`): o `api.ts` não é um componente e não tem acesso ao estado do React. Ele só "avisa"; o `App` escuta e atualiza a tela.
+
+### 19.4 `PainelLogin` e `App`
+
+- `components/PainelLogin.tsx`: um formulário com dois **modos** (`entrar` e `cadastrar`). `type="password"` esconde a senha; `autoComplete` ajuda o gerenciador de senhas; `aria-label` dá um nome acessível ao formulário (os testes o encontram por ele). Erros 400/401/409 vêm do backend e aparecem abaixo do formulário.
+- `App.tsx`:
+  - `useState<Sessao | null>(lerSessao)`: passar a **função** (sem parênteses) faz o React chamá-la só na primeira renderização. Quem entrou antes continua logado ao abrir a página.
+  - um `useEffect` registra o ouvinte do `EVENTO_SESSAO_EXPIRADA` e o `return` o remove quando o `App` sai da tela (padrão para não vazar ouvintes).
+  - `encerrarSessao()` chama `sair()` e limpa o estado.
+- `index.css`: classes `.login`, `.sessao` e `.dica`.
+
+### 19.5 Testes (48 no total)
+
+| Arquivo | Novos | O que confere |
+|---|---|---|
+| `components/PainelLogin.test.tsx` | 3 | Entrar chama `entrar` e avisa o App; senha errada mostra "E-mail ou senha inválidos."; "Criar conta" chama `cadastrar` com nome, e-mail e senha |
+| `api.test.ts` (bloco `sessão (v0.3)`) | 2 | Depois do login, o token vai no cabeçalho `Authorization`; um 401 com token apaga a sessão e dispara o evento |
+| `App.test.tsx` | 1 | Sem sessão aparece o formulário; com sessão salva aparecem o nome e o Sair; Sair limpa o `localStorage` |
+
+`test/setup.ts` agora também roda `localStorage.clear()` depois de cada teste: sem isso, um teste que faz login deixaria o token para o próximo.
+
+### 19.6 Rodar e conferir
+
+```bash
+cd frontend
+npm run lint     # oxlint: sem avisos
+npm run test     # 8 arquivos, 48 testes
+npm run build
+npm run dev      # http://127.0.0.1:5173 (com o backend no ar)
+```
+
+Não há dependência nova. Saídas observadas passando pelo proxy do Vite (`http://127.0.0.1:5173`), com a API no ar: `POST /auth/login` → 200 com o token; `POST /lojas` sem token → 401; com o token → 201; `GET /auth/eu` → os dados do usuário.
+
+Roteiro na tela:
+
+1. Sem entrar, cadastre uma loja: aparece "Faça login para continuar.".
+2. **Criar conta** → nome, e-mail e senha (8+ caracteres) → aparece "Olá, nome" e o **Sair**.
+3. Cadastre a loja de novo: agora funciona.
+4. Recarregue (F5): continua logado.
+5. **Sair**: volta o formulário de login.
+
+### 19.7 Problemas comuns da v0.3
+
+| Sintoma | Causa | Solução |
+|---|---|---|
+| Login responde 404 | proxy sem `/auth` ou `npm run dev` não reiniciado | seção 19.2 |
+| "Faça login para continuar." mesmo logado | sessão apagada ou token de outra chave (`JWT_SEGREDO` mudou) | entre de novo |
+| "Sua sessão expirou." | o token passou de 2 h | entre de novo (não há refresh token) |
+| Testes dependem da ordem | falta `localStorage.clear()` no `setup.ts` | seção 19.5 |
