@@ -25,7 +25,7 @@ class DocumentacaoApiTest {
         mockMvc.perform(get("/v3/api-docs"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.info.title").value("Busca Fácil API"))
-                .andExpect(jsonPath("$.info.version").value("v0.2"));
+                .andExpect(jsonPath("$.info.version").value("v0.3"));
     }
 
     @Test

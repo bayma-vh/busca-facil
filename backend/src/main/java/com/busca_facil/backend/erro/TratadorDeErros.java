@@ -5,11 +5,17 @@ import java.util.Map;
 
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.AuthenticationException;
+import org.springframework.security.oauth2.server.resource.InvalidBearerTokenException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+
+import com.busca_facil.backend.auth.CredenciaisInvalidasException;
 
 // @RestControllerAdvice: "vigia" todos os controllers. Quando um deles lança uma exceção,
 // o método @ExceptionHandler correspondente monta a resposta HTTP.
@@ -62,5 +68,32 @@ public class TratadorDeErros {
         problema.setTitle("Dados inválidos");
         problema.setProperty("erros", erros);   // campo extra no JSON: { "nome": "é obrigatório" }
         return problema;
+    }
+
+    // ---------- v0.3: autenticação -> 401 Unauthorized ----------
+    // O cabeçalho WWW-Authenticate: Bearer é o padrão HTTP para dizer "esta rota pede um token Bearer".
+
+    // Login com e-mail ou senha errados.
+    @ExceptionHandler(CredenciaisInvalidasException.class)
+    public ResponseEntity<ProblemDetail> credenciaisInvalidas(CredenciaisInvalidasException ex) {
+        return naoAutenticado("Credenciais inválidas", ex.getMessage());
+    }
+
+    // Lançada pelo Spring Security (e repassada pelo SegurancaConfig): rota protegida sem token,
+    // ou com token adulterado/expirado.
+    @ExceptionHandler(AuthenticationException.class)
+    public ResponseEntity<ProblemDetail> semLogin(AuthenticationException ex) {
+        String detalhe = ex instanceof InvalidBearerTokenException
+                ? "Token inválido ou expirado. Entre novamente."
+                : "Faça login para continuar.";
+        return naoAutenticado("Não autenticado", detalhe);
+    }
+
+    private ResponseEntity<ProblemDetail> naoAutenticado(String titulo, String detalhe) {
+        ProblemDetail problema = ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, detalhe);
+        problema.setTitle(titulo);
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                .header(HttpHeaders.WWW_AUTHENTICATE, "Bearer")
+                .body(problema);
     }
 }

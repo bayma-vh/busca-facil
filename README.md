@@ -13,6 +13,7 @@ A plataforma permitirá pesquisar produtos e comparar preços oferecidos por dif
 ### Back-end
 - Java 25
 - Spring Boot 4.1 (Spring Web MVC, Spring Data JPA, Bean Validation)
+- Spring Security (OAuth2 Resource Server): login com token JWT e senhas com hash BCrypt
 - Hibernate (JPA)
 - Lombok
 - springdoc-openapi (Swagger UI: documentação interativa da API)
@@ -37,7 +38,7 @@ A plataforma permitirá pesquisar produtos e comparar preços oferecidos por dif
 
 Pré-requisitos: [Docker Desktop](https://www.docker.com/products/docker-desktop/). Para rodar fora do Docker ou executar os testes, também é preciso o JDK 25.
 
-1. Crie o arquivo `.env` a partir do modelo e preencha as senhas:
+1. Crie o arquivo `.env` a partir do modelo e preencha as senhas e a chave `JWT_SEGREDO` (32+ caracteres; gere uma com `openssl rand -base64 48`):
    ```bash
    cp .env.example .env
    ```
@@ -60,7 +61,9 @@ cd backend
 ./mvnw test        # Windows (cmd/PowerShell): mvnw.cmd test
 ```
 
-## API (v0.2)
+## API (v0.3)
+
+Leitura (`GET`) é livre. Criar, alterar e remover exigem login: envie o token de `POST /auth/login` no cabeçalho `Authorization: Bearer <token>` (sem ele, **401**).
 
 | Método | Rota | Descrição |
 |---|---|---|
@@ -80,10 +83,13 @@ cd backend
 | `DELETE` | `/ofertas/{id}` | Remove um preço digitado errado |
 | `GET` | `/produtos/{id}/precos` | **Comparação**: preço atual de cada loja, do menor para o maior |
 | `GET` | `/produtos/{id}/ofertas` | **Histórico**: todas as coletas, da mais recente para a mais antiga |
+| `POST` | `/auth/cadastro` | Cria uma conta (409 se o e-mail já existe) |
+| `POST` | `/auth/login` | Entra e recebe o token JWT (401 se e-mail ou senha estiverem errados) |
+| `GET` | `/auth/eu` | Dados do usuário logado (exige token) |
 
 Todas as rotas também estão documentadas, com exemplos e botão **Try it out**, no Swagger UI (`/swagger-ui.html`).
 
-Detalhes e exemplos em [`docs/produto-controller.md`](docs/produto-controller.md), [`docs/loja.md`](docs/loja.md) e [`docs/oferta.md`](docs/oferta.md).
+Detalhes e exemplos em [`docs/produto-controller.md`](docs/produto-controller.md), [`docs/loja.md`](docs/loja.md), [`docs/oferta.md`](docs/oferta.md) e [`docs/autenticacao.md`](docs/autenticacao.md).
 
 ## Funcionalidades
 
@@ -94,13 +100,14 @@ Detalhes e exemplos em [`docs/produto-controller.md`](docs/produto-controller.md
 - [x] Comparação de preços (v0.2)
 - [x] Exibição do menor preço (v0.2)
 - [x] Histórico de preços (v0.2)
-- [ ] Cadastro de usuários (v0.3)
+- [x] Cadastro de usuários e login (v0.3)
 - [ ] Favoritos (v0.4)
 
 ## Documentação
 
 | Documento | Conteúdo |
 |---|---|
+| [`docs/autenticacao.md`](docs/autenticacao.md) | Usuários e login: Spring Security, JWT e BCrypt (v0.3) |
 | [`docs/v0.2.md`](docs/v0.2.md) | **Visão completa da v0.2**: lojas, comparação e histórico de preços; como rodar e usar |
 | [`docs/v0.1.md`](docs/v0.1.md) | **Visão completa da v0.1**: funcionalidades, componentes, tecnologias e como usar |
 | [`docs/swagger.md`](docs/swagger.md) | Documentação da API com Swagger/OpenAPI (springdoc) |
@@ -118,4 +125,4 @@ Detalhes e exemplos em [`docs/produto-controller.md`](docs/produto-controller.md
 
 ## Status
 
-🚧 Em desenvolvimento. **v0.1 concluída; v0.2 (lojas, comparação e histórico de preços) implementada.**
+🚧 Em desenvolvimento. **v0.1 e v0.2 concluídas; v0.3 (usuários e login com JWT) implementada.**
