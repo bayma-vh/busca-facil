@@ -8,6 +8,11 @@ O formato segue a ideia do [Keep a Changelog](https://keepachangelog.com/pt-BR/1
 
 ## [Não lançado]
 
+### Adicionado
+- **Swagger/OpenAPI** com springdoc-openapi 3.2.0: página interativa em `/swagger-ui.html` e documento em `/v3/api-docs`. `config/OpenApiConfig` (título, descrição e esquema `Erro` em Problem Details para toda resposta 4xx), anotações `@Tag`/`@Operation`/`@ApiResponse`/`@Parameter` nos controllers e `@Schema` com exemplos nos DTOs.
+- `DocumentacaoApiTest`: 4 testes do documento OpenAPI (41 no total).
+- `docs/swagger.md`.
+
 ### Planejado: v0.3
 - Entidade **Usuario** (cadastro e login).
 

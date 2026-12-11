@@ -15,6 +15,7 @@ A plataforma permitirá pesquisar produtos e comparar preços oferecidos por dif
 - Spring Boot 4.1 (Spring Web MVC, Spring Data JPA, Bean Validation)
 - Hibernate (JPA)
 - Lombok
+- springdoc-openapi (Swagger UI: documentação interativa da API)
 - Maven (via Maven Wrapper)
 
 ### Banco de dados
@@ -44,7 +45,7 @@ Pré-requisitos: [Docker Desktop](https://www.docker.com/products/docker-desktop
    ```bash
    docker compose up -d --build
    ```
-3. A API fica disponível em `http://localhost:8080` (ex.: `/produtos`, `/lojas`).
+3. A API fica disponível em `http://localhost:8080` (ex.: `/produtos`, `/lojas`). A documentação interativa (Swagger UI) fica em `http://localhost:8080/swagger-ui.html` e o documento OpenAPI em `http://localhost:8080/v3/api-docs`.
 
 4. (Opcional) Abra a interface web, com o backend no ar:
    ```bash
@@ -80,6 +81,8 @@ cd backend
 | `GET` | `/produtos/{id}/precos` | **Comparação**: preço atual de cada loja, do menor para o maior |
 | `GET` | `/produtos/{id}/ofertas` | **Histórico**: todas as coletas, da mais recente para a mais antiga |
 
+Todas as rotas também estão documentadas, com exemplos e botão **Try it out**, no Swagger UI (`/swagger-ui.html`).
+
 Detalhes e exemplos em [`docs/produto-controller.md`](docs/produto-controller.md), [`docs/loja.md`](docs/loja.md) e [`docs/oferta.md`](docs/oferta.md).
 
 ## Funcionalidades
@@ -100,6 +103,7 @@ Detalhes e exemplos em [`docs/produto-controller.md`](docs/produto-controller.md
 |---|---|
 | [`docs/v0.2.md`](docs/v0.2.md) | **Visão completa da v0.2**: lojas, comparação e histórico de preços; como rodar e usar |
 | [`docs/v0.1.md`](docs/v0.1.md) | **Visão completa da v0.1**: funcionalidades, componentes, tecnologias e como usar |
+| [`docs/swagger.md`](docs/swagger.md) | Documentação da API com Swagger/OpenAPI (springdoc) |
 | [`docs/frontend.md`](docs/frontend.md) | Guia passo a passo do frontend (React + Vite) |
 | [`docs/arquitetura.md`](docs/arquitetura.md) | Arquitetura em camadas e organização do código |
 | [`docs/modelo-dados.md`](docs/modelo-dados.md) | Modelo de dados planejado por versão |
