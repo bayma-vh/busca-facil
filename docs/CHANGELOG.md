@@ -9,12 +9,29 @@ O formato segue a ideia do [Keep a Changelog](https://keepachangelog.com/pt-BR/1
 ## [Não lançado]
 
 ### Adicionado
-- **Swagger/OpenAPI** com springdoc-openapi 3.2.0: página interativa em `/swagger-ui.html` e documento em `/v3/api-docs`. `config/OpenApiConfig` (título, descrição e esquema `Erro` em Problem Details para toda resposta 4xx), anotações `@Tag`/`@Operation`/`@ApiResponse`/`@Parameter` nos controllers e `@Schema` com exemplos nos DTOs.
-- `DocumentacaoApiTest`: 4 testes do documento OpenAPI (41 no total).
-- `docs/swagger.md`.
+- **Swagger/OpenAPI** com springdoc-openapi 3.2.0: página interativa em `/swagger-ui.html` e documento em `/v3/api-docs` (mesclado no PR #9).
 
-### Planejado: v0.3
-- Entidade **Usuario** (cadastro e login).
+### Planejado: v0.4
+- Entidade **Favorito** (usuário marca produtos).
+
+---
+
+## [v0.3] - 2026-12-11
+
+Usuários e login com JWT. Branches `feature/v0.3-backend` e `feature/v0.3-frontend`.
+
+### Adicionado
+- **Usuario** (pacote `usuario/`): entidade com e-mail único (guardado em minúsculas) e `senha_hash` (BCrypt).
+- **Autenticação** (pacote `auth/`): `POST /auth/cadastro`, `POST /auth/login` (devolve um JWT HS256 válido por 2 h) e `GET /auth/eu`.
+- `config/SegurancaConfig` (Spring Security + OAuth2 Resource Server): leitura livre; criar, alterar e remover exigem token. CSRF desligado, sessão stateless.
+- **401** no formato Problem Details, com `WWW-Authenticate: Bearer`, pelo `TratadorDeErros`.
+- Swagger: botão **Authorize** e cadeado nas rotas protegidas (versão `v0.3`).
+- Variável `JWT_SEGREDO` no `.env`, `.env.example` e `docker-compose.yml`.
+- 12 testes novos no backend (53 no total).
+- `docs/autenticacao.md`.
+
+### Alterado
+- Testes `@WebMvcTest` importam o `SegurancaConfig` e usam `.with(jwt())` nas escritas.
 
 ---
 

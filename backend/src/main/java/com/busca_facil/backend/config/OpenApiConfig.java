@@ -2,7 +2,9 @@ package com.busca_facil.backend.config;
 
 import java.util.Map;
 
+import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;
+import io.swagger.v3.oas.models.PathItem;
 import io.swagger.v3.oas.models.info.Contact;
 import io.swagger.v3.oas.models.info.Info;
 import io.swagger.v3.oas.models.info.License;
@@ -13,6 +15,9 @@ import io.swagger.v3.oas.models.media.MediaType;
 import io.swagger.v3.oas.models.media.ObjectSchema;
 import io.swagger.v3.oas.models.media.Schema;
 import io.swagger.v3.oas.models.media.StringSchema;
+import io.swagger.v3.oas.models.responses.ApiResponse;
+import io.swagger.v3.oas.models.security.SecurityRequirement;
+import io.swagger.v3.oas.models.security.SecurityScheme;
 
 import org.springdoc.core.customizers.OpenApiCustomizer;
 import org.springframework.context.annotation.Bean;
@@ -24,12 +29,14 @@ import org.springframework.context.annotation.Configuration;
 @Configuration
 public class OpenApiConfig {
 
+    static final String ESQUEMA_DE_SEGURANCA = "bearerAuth";
+
     // 1) O "cabeçalho" do documento: título, versão e descrição que aparecem no topo da página.
     @Bean
     public OpenAPI documentacaoDaApi() {
         return new OpenAPI().info(new Info()
                 .title("Busca Fácil API")
-                .version("v0.2")
+                .version("v0.3")
                 .description("""
                         API de busca e comparação de preços de produtos entre lojas.
 
@@ -38,12 +45,22 @@ public class OpenApiConfig {
                         (oferta não é atualizada); um preço digitado errado é removido.
                         - **Comparação**: `GET /produtos/{id}/precos` devolve o preço atual de cada loja, \
                         do menor para o maior.
+                        - **Autenticação**: leitura é aberta; criar, alterar e remover exigem login. \
+                        Crie uma conta em `POST /auth/cadastro`, entre em `POST /auth/login`, copie o `token` \
+                        e clique em **Authorize** (cadeado) para enviá-lo nas próximas chamadas.
 
                         Os erros seguem o formato Problem Details (RFC 9457), com \
                         `Content-Type: application/problem+json`.
                         """)
                 .contact(new Contact().name("Equipe Busca Fácil").url("https://github.com/bayma-vh/busca-facil"))
-                .license(new License().name("Projeto de estudo")));
+                .license(new License().name("Projeto de estudo")))
+                // Declara o tipo de autenticação da API: token JWT no cabeçalho "Authorization: Bearer ...".
+                // É isso que faz aparecer o botão "Authorize" na página.
+                .components(new Components().addSecuritySchemes(ESQUEMA_DE_SEGURANCA, new SecurityScheme()
+                        .type(SecurityScheme.Type.HTTP)
+                        .scheme("bearer")
+                        .bearerFormat("JWT")
+                        .description("Cole aqui o token devolvido por POST /auth/login (sem a palavra Bearer).")));
     }
 
     // 2) O corpo das respostas de erro.
@@ -75,12 +92,23 @@ public class OpenApiConfig {
             Content corpoDeErro = new Content().addMediaType("application/problem+json",
                     new MediaType().schema(new Schema<>().$ref("#/components/schemas/Erro")));
 
-            openApi.getPaths().values().forEach(rota -> rota.readOperations().forEach(operacao ->
-                    operacao.getResponses().forEach((status, resposta) -> {
-                        if (status.startsWith("4")) {
-                            resposta.setContent(corpoDeErro);
-                        }
-                    })));
+            // 3) As rotas protegidas: as mesmas regras do SegurancaConfig (toda escrita fora de /auth).
+            //    Cada uma ganha o cadeado na página e a resposta 401 documentada.
+            openApi.getPaths().forEach((caminho, rota) -> rota.readOperationsMap().forEach((metodo, operacao) -> {
+                boolean protegida = metodo != PathItem.HttpMethod.GET && !caminho.startsWith("/auth");
+                if (protegida) {
+                    operacao.addSecurityItem(new SecurityRequirement().addList(ESQUEMA_DE_SEGURANCA));
+                }
+                if (protegida || operacao.getSecurity() != null) {
+                    operacao.getResponses().addApiResponse("401",
+                            new ApiResponse().description("Token ausente, inválido ou expirado"));
+                }
+                operacao.getResponses().forEach((status, resposta) -> {
+                    if (status.startsWith("4")) {
+                        resposta.setContent(corpoDeErro);
+                    }
+                });
+            }));
         };
     }
 }

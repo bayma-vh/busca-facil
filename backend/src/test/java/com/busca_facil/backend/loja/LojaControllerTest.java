@@ -5,6 +5,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -14,12 +15,19 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import com.busca_facil.backend.config.SegurancaConfig;
+
 // Teste da camada web: sobe só o LojaController (com MockMvc); o service é um mock.
+// @Import(SegurancaConfig.class): o @WebMvcTest não carrega classes @Configuration nossas.
+// Sem isto, valeria a segurança PADRÃO do Spring (tudo fechado, com CSRF), e não as nossas regras.
+// .with(jwt()) nas escritas simula um usuário logado, sem precisar gerar um token de verdade.
 @WebMvcTest(LojaController.class)
+@Import(SegurancaConfig.class)
 class LojaControllerTest {
 
     @Autowired
@@ -36,7 +44,7 @@ class LojaControllerTest {
         criada.setSite("https://www.kabum.com.br");
         when(service.criar(any(Loja.class))).thenReturn(criada);
 
-        mvc.perform(post("/lojas")
+        mvc.perform(post("/lojas").with(jwt())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 { "nome": "Kabum", "site": "https://www.kabum.com.br" }
@@ -48,7 +56,7 @@ class LojaControllerTest {
 
     @Test
     void criarComSiteInvalidoDevolve400() throws Exception {
-        mvc.perform(post("/lojas")
+        mvc.perform(post("/lojas").with(jwt())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 { "nome": "Kabum", "site": "kabum.com.br" }
@@ -64,7 +72,7 @@ class LojaControllerTest {
         when(service.criar(any(Loja.class)))
                 .thenThrow(new IllegalStateException("Já existe uma loja com o nome \"Kabum\"."));
 
-        mvc.perform(post("/lojas")
+        mvc.perform(post("/lojas").with(jwt())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 { "nome": "Kabum" }
@@ -80,5 +88,18 @@ class LojaControllerTest {
         mvc.perform(get("/lojas/9"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.detail").value("Loja não encontrada: id 9"));
+    }
+
+    // v0.3: as regras do SegurancaConfig valem aqui por causa do @Import.
+    @Test
+    void criarSemLoginDevolve401ENaoChamaService() throws Exception {
+        mvc.perform(post("/lojas")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                { "nome": "Kabum" }
+                                """))
+                .andExpect(status().isUnauthorized());
+
+        verify(service, never()).criar(any());
     }
 }

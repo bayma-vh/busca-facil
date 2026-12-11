@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -19,15 +20,22 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+
+import com.busca_facil.backend.config.SegurancaConfig;
 
 import com.busca_facil.backend.loja.Loja;
 import com.busca_facil.backend.produto.Produto;
 import com.busca_facil.backend.produto.ProdutoNaoEncontradoException;
 
+// @Import(SegurancaConfig.class): o @WebMvcTest não carrega classes @Configuration nossas.
+// Sem isto, valeria a segurança PADRÃO do Spring (tudo fechado, com CSRF), e não as nossas regras.
+// .with(jwt()) nas escritas simula um usuário logado, sem precisar gerar um token de verdade.
 @WebMvcTest(OfertaController.class)
+@Import(SegurancaConfig.class)
 class OfertaControllerTest {
 
     @Autowired
@@ -41,7 +49,7 @@ class OfertaControllerTest {
         when(service.registrar(eq(1L), eq(2L), any(BigDecimal.class), any()))
                 .thenReturn(oferta(7L, "4299.90"));
 
-        mvc.perform(post("/ofertas")
+        mvc.perform(post("/ofertas").with(jwt())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 { "produtoId": 1, "lojaId": 2, "preco": 4299.90 }
@@ -56,7 +64,7 @@ class OfertaControllerTest {
 
     @Test
     void registrarComPrecoNegativoDevolve400() throws Exception {
-        mvc.perform(post("/ofertas")
+        mvc.perform(post("/ofertas").with(jwt())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 { "produtoId": 1, "lojaId": 2, "preco": -5 }

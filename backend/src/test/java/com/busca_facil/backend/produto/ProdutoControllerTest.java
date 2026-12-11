@@ -7,6 +7,7 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -20,15 +21,22 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+
+import com.busca_facil.backend.config.SegurancaConfig;
 
 // @WebMvcTest: sobe só a camada web (controller, JSON, validação, @RestControllerAdvice).
 // Sem banco e sem servidor: o MockMvc simula as requisições HTTP em memória.
 // O ProdutoService é substituído por um mock (@MockitoBean).
 // Os @RestControllerAdvice (TratadorDeErros) são carregados automaticamente.
+// @Import(SegurancaConfig.class): o @WebMvcTest não carrega classes @Configuration nossas.
+// Sem isto, valeria a segurança PADRÃO do Spring (tudo fechado, com CSRF), e não as nossas regras.
+// .with(jwt()) nas escritas simula um usuário logado, sem precisar gerar um token de verdade.
 @WebMvcTest(ProdutoController.class)
+@Import(SegurancaConfig.class)
 class ProdutoControllerTest {
 
     @Autowired
@@ -63,7 +71,7 @@ class ProdutoControllerTest {
     void criarDevolve201ComLocation() throws Exception {
         when(service.criar(any(Produto.class))).thenReturn(produto(10L, "Mouse sem fio"));
 
-        mvc.perform(post("/produtos")
+        mvc.perform(post("/produtos").with(jwt())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 { "nome": "Mouse sem fio", "categoria": "Periféricos" }
@@ -76,7 +84,7 @@ class ProdutoControllerTest {
 
     @Test
     void criarSemNomeDevolve400ENaoChamaService() throws Exception {
-        mvc.perform(post("/produtos")
+        mvc.perform(post("/produtos").with(jwt())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 { "nome": "", "categoria": "Periféricos" }
@@ -92,7 +100,7 @@ class ProdutoControllerTest {
     void atualizarDevolve200() throws Exception {
         when(service.atualizar(eq(1L), any(Produto.class))).thenReturn(produto(1L, "Mouse gamer"));
 
-        mvc.perform(put("/produtos/1")
+        mvc.perform(put("/produtos/1").with(jwt())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 { "nome": "Mouse gamer" }
@@ -103,7 +111,7 @@ class ProdutoControllerTest {
 
     @Test
     void removerDevolve204() throws Exception {
-        mvc.perform(delete("/produtos/1"))
+        mvc.perform(delete("/produtos/1").with(jwt()))
                 .andExpect(status().isNoContent());
 
         verify(service).remover(1L);
@@ -113,7 +121,7 @@ class ProdutoControllerTest {
     void removerInexistenteDevolve404() throws Exception {
         doThrow(new ProdutoNaoEncontradoException(7L)).when(service).remover(7L);
 
-        mvc.perform(delete("/produtos/7"))
+        mvc.perform(delete("/produtos/7").with(jwt()))
                 .andExpect(status().isNotFound());
     }
 
