@@ -90,8 +90,17 @@ tr.menor-preco td { background: #eaf7ee; font-weight: 600; }
 }
 
 /* ---------- v0.3: login ---------- */
-.login { display: flex; gap: .5rem; flex-wrap: wrap; margin-bottom: 1rem; }
-.login input { flex: 1; min-width: 9rem; width: auto; }
-.login .erro { flex-basis: 100%; margin: 0; }
-.sessao { display: flex; gap: .75rem; align-items: center; margin-bottom: 1rem; }
-.dica { font-size: .9rem; }
+.dica { font-size: .9rem; color: var(--suave); }
+
+/* ---------- páginas (React Router) ---------- */
+.menu { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; margin-bottom: 1.5rem;
+  padding-bottom: .75rem; border-bottom: 1px solid var(--borda); }
+.menu a { color: var(--primaria); text-decoration: none; font-weight: 600; }
+.menu a:hover { text-decoration: underline; }
+/* O NavLink põe a classe "active" no link da página atual. */
+.menu a.active { color: var(--texto); border-bottom: 2px solid var(--primaria); }
+.menu .espaco { flex: 1; } /* empurra os itens seguintes para a direita */
+.pagina-estreita { max-width: 420px; margin: 1rem auto 0; }
+.campos { display: grid; gap: .8rem; }
+.campos .erro { font-size: .85rem; }
+.aviso { background: #fff8e1; border: 1px solid #f0c36d; border-radius: 6px; padding: .5rem .7rem; margin: 0; }
