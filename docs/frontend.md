@@ -1262,3 +1262,22 @@ Roteiro na tela:
 | "Faça login para continuar." mesmo logado | sessão apagada ou token de outra chave (`JWT_SEGREDO` mudou) | entre de novo |
 | "Sua sessão expirou." | o token passou de 2 h | entre de novo (não há refresh token) |
 | Testes dependem da ordem | falta `localStorage.clear()` no `setup.ts` | seção 19.5 |
+
+## 20. Páginas com React Router
+
+Desde esta versão o frontend tem páginas com endereço próprio, usando o React Router 8 (pacote `react-router`, modo declarativo).
+
+| Endereço | Página | Login |
+|---|---|---|
+| `/` | `PaginaProdutos`: busca, produtos e preços | não para ver |
+| `/entrar` | `PaginaEntrar`: login | não |
+| `/cadastro` | `PaginaCadastro`: cadastro de usuário, com confirmação de senha e erros por campo | não |
+| `/gerenciar-lojas` | `PaginaLojas`: cadastro e remoção de lojas (reaproveita `GerenciarLojas`) | sim |
+| outros | `PaginaNaoEncontrada` | não |
+
+- `main.tsx` envolve o `App` no `BrowserRouter`. O `App` guarda o estado compartilhado (sessão e lojas) e declara as rotas.
+- `Layout` desenha o cabeçalho e o menu (`NavLink`) e a página atual no `<Outlet />`.
+- `RotaProtegida` manda para `/entrar` quem não tem sessão, com `state.de` para voltar depois do login. É só experiência do usuário: quem protege os dados é o backend (401).
+- Token expirado: o `App` navega para `/entrar` com `state.aviso`.
+- **Endereços de página não podem começar com `/produtos`, `/lojas`, `/ofertas` ou `/auth`**, porque o proxy do Vite repassa esses caminhos ao backend (um F5 mostraria JSON). Por isso a página de lojas é `/gerenciar-lojas`.
+- Testes usam `MemoryRouter` com `initialEntries` em volta do componente. 57 testes Vitest.

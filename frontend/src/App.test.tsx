@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   atualizarProduto,
@@ -42,6 +43,18 @@ const produtosIniciais: Produto[] = [
   { id: 2, nome: 'Torradeira', categoria: 'Eletro', descricao: null },
 ]
 const lojasIniciais: Loja[] = [{ id: 10, nome: 'Magazine', site: null }]
+const sessaoSalva = { token: 'abc', usuario: { id: 1, nome: 'Victor', email: 'victor@email.com' } }
+
+// Desde as páginas, o App usa rotas e precisa de um roteador em volta.
+// MemoryRouter é um roteador que guarda o endereço na memória (o teste não tem barra de endereços);
+// "initialEntries" diz em qual endereço o teste começa.
+function renderizarEm(endereco = '/') {
+  return render(
+    <MemoryRouter initialEntries={[endereco]}>
+      <App />
+    </MemoryRouter>,
+  )
+}
 
 describe('App', () => {
   beforeEach(() => {
@@ -57,20 +70,20 @@ describe('App', () => {
   })
 
   it('carrega produtos e lojas inicialmente e remove mensagem de carregamento', async () => {
-    render(<App />)
+    renderizarEm()
 
     expect(screen.getByText('Carregando...')).toBeInTheDocument()
 
     expect(await screen.findByRole('heading', { name: 'Cafeteira' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Torradeira' })).toBeInTheDocument()
-    expect(screen.getByText('Magazine')).toBeInTheDocument()
+    expect(listarLojasMock).toHaveBeenCalled() // as lojas são carregadas para o painel de preços
     expect(screen.queryByText('Carregando...')).not.toBeInTheDocument()
   })
 
   it('exibe erro amigável quando o backend está indisponível', async () => {
     listarProdutosMock.mockRejectedValueOnce(new Error('ECONNREFUSED'))
 
-    render(<App />)
+    renderizarEm()
 
     expect(
       await screen.findByText(
@@ -81,7 +94,7 @@ describe('App', () => {
 
   it('busca produtos pelo termo digitado e atualiza o título da listagem', async () => {
     const user = userEvent.setup()
-    render(<App />)
+    renderizarEm()
 
     await screen.findByRole('heading', { name: 'Cafeteira' })
 
@@ -104,7 +117,7 @@ describe('App', () => {
       descricao: 'Elétrica',
     })
 
-    render(<App />)
+    renderizarEm()
     await screen.findByRole('heading', { name: 'Cafeteira' })
 
     await user.type(screen.getByLabelText(/Nome/), 'Batedeira')
@@ -134,7 +147,7 @@ describe('App', () => {
 
   it('abre e fecha o painel de preços de um produto', async () => {
     const user = userEvent.setup()
-    render(<App />)
+    renderizarEm()
 
     await screen.findByRole('heading', { name: 'Cafeteira' })
 
@@ -154,7 +167,7 @@ describe('App', () => {
       new ErroApi(409, 'Produto possui preços registrados.'),
     )
 
-    render(<App />)
+    renderizarEm()
     await screen.findByRole('heading', { name: 'Cafeteira' })
 
     const botoesRemover = screen.getAllByRole('button', { name: 'Remover' })
@@ -163,30 +176,60 @@ describe('App', () => {
     expect(await screen.findByText('Produto possui preços registrados.')).toBeInTheDocument()
   })
 
-  it('v0.3: mostra o login sem sessão e o nome do usuário com sessão salva', async () => {
-    const { unmount } = render(<App />)
+  it('sem sessão, o menu mostra Entrar e Criar conta; com sessão, o nome e Sair', async () => {
+    const { unmount } = renderizarEm()
     await screen.findByRole('heading', { name: 'Cafeteira' })
 
-    // Sem sessão: formulário de login e nenhum botão Sair.
-    expect(screen.getByRole('form', { name: 'Entrar' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Entrar' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Criar conta' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Sair' })).not.toBeInTheDocument()
     unmount()
 
     // Com uma sessão salva (login de antes), o App já abre logado.
-    localStorage.setItem(
-      'busca-facil:sessao',
-      JSON.stringify({ token: 'abc', usuario: { id: 1, nome: 'Victor', email: 'victor@email.com' } }),
-    )
+    localStorage.setItem('busca-facil:sessao', JSON.stringify(sessaoSalva))
     const user = userEvent.setup()
-    render(<App />)
+    renderizarEm()
+    await screen.findByRole('heading', { name: 'Cafeteira' })
+    expect(screen.getByText('Victor')).toBeInTheDocument()
+
+    // Sair apaga a sessão e o menu volta a oferecer o login.
+    await user.click(screen.getByRole('button', { name: 'Sair' }))
+    expect(screen.getByRole('link', { name: 'Entrar' })).toBeInTheDocument()
+    expect(localStorage.getItem('busca-facil:sessao')).toBeNull()
+  })
+
+  it('navega pelo menu entre a página de produtos e a de criar conta', async () => {
+    const user = userEvent.setup()
+    renderizarEm()
     await screen.findByRole('heading', { name: 'Cafeteira' })
 
-    expect(screen.getByText('Victor')).toBeInTheDocument()
-    expect(screen.queryByRole('form', { name: 'Entrar' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('link', { name: 'Criar conta' }))
+    expect(screen.getByRole('heading', { name: 'Criar conta' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Cafeteira' })).not.toBeInTheDocument()
 
-    // Sair apaga a sessão e volta o formulário.
-    await user.click(screen.getByRole('button', { name: 'Sair' }))
-    expect(screen.getByRole('form', { name: 'Entrar' })).toBeInTheDocument()
-    expect(localStorage.getItem('busca-facil:sessao')).toBeNull()
+    await user.click(screen.getByRole('link', { name: 'Produtos' }))
+    expect(await screen.findByRole('heading', { name: 'Cafeteira' })).toBeInTheDocument()
+  })
+
+  it('a página de lojas exige login: sem sessão, leva para /entrar', async () => {
+    renderizarEm('/gerenciar-lojas')
+
+    expect(screen.getByRole('heading', { name: 'Entrar' })).toBeInTheDocument()
+    expect(screen.getByText('Entre para acessar essa página.')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Lojas' })).not.toBeInTheDocument()
+  })
+
+  it('a página de lojas abre com sessão e mostra as lojas carregadas', async () => {
+    localStorage.setItem('busca-facil:sessao', JSON.stringify(sessaoSalva))
+    renderizarEm('/gerenciar-lojas')
+
+    expect(screen.getByRole('heading', { name: 'Lojas' })).toBeInTheDocument()
+    expect(await screen.findByText('Magazine')).toBeInTheDocument()
+  })
+
+  it('mostra "Página não encontrada" em um endereço que não existe', () => {
+    renderizarEm('/endereco-que-nao-existe')
+
+    expect(screen.getByRole('heading', { name: 'Página não encontrada' })).toBeInTheDocument()
   })
 })
