@@ -49,6 +49,14 @@ class DocumentacaoApiTest {
     }
 
     @Test
+    void escritaNoCatalogoDocumentaO403ELeituraNao() throws Exception {
+        mockMvc.perform(get("/v3/api-docs"))
+                .andExpect(jsonPath("$.paths['/produtos'].post.responses['403'].description")
+                        .value("A conta não é de empresa (perfil CLIENTE)"))
+                .andExpect(jsonPath("$.paths['/produtos'].get.responses['403']").doesNotExist());
+    }
+
+    @Test
     void paginaDoSwaggerUiEstaNoAr() throws Exception {
         // /swagger-ui.html só redireciona (302) para a página real, /swagger-ui/index.html.
         mockMvc.perform(get("/swagger-ui/index.html"))

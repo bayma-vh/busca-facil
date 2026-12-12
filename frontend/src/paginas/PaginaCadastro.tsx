@@ -1,14 +1,14 @@
 import { useState, type ChangeEvent, type FormEvent } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router'
-import { cadastrar, ErroApi, type Sessao } from '../api'
+import { cadastrar, ErroApi, type Perfil, type Sessao } from '../api'
 
 type Props = {
   sessao: Sessao | null
   aoEntrar: (sessao: Sessao) => void
 }
 
-type Campos = { nome: string; email: string; senha: string; confirmacao: string }
-const VAZIO: Campos = { nome: '', email: '', senha: '', confirmacao: '' }
+type Campos = { nome: string; email: string; senha: string; confirmacao: string; perfil: Perfil }
+const VAZIO: Campos = { nome: '', email: '', senha: '', confirmacao: '', perfil: 'CLIENTE' }
 
 // Página de cadastro de usuário (endereço /cadastro). Usa POST /auth/cadastro e já entra na conta.
 export default function PaginaCadastro({ sessao, aoEntrar }: Props) {
@@ -22,7 +22,8 @@ export default function PaginaCadastro({ sessao, aoEntrar }: Props) {
 
   if (sessao) return <Navigate to="/" replace />
 
-  // Uma só função de onChange para os quatro campos: o "name" do input diz qual campo mudou.
+  // Uma só função de onChange para todos os campos (inclusive os rádios do tipo de conta):
+  // o "name" do input diz qual campo mudou.
   function mudar(evento: ChangeEvent<HTMLInputElement>) {
     setCampos({ ...campos, [evento.target.name]: evento.target.value })
   }
@@ -40,7 +41,7 @@ export default function PaginaCadastro({ sessao, aoEntrar }: Props) {
 
     setEnviando(true)
     try {
-      const nova = await cadastrar(campos.nome, campos.email, campos.senha)
+      const nova = await cadastrar(campos.nome, campos.email, campos.senha, campos.perfil)
       aoEntrar(nova)
       navegar('/', { replace: true })
     } catch (e) {
@@ -63,6 +64,19 @@ export default function PaginaCadastro({ sessao, aoEntrar }: Props) {
           <input name="nome" autoComplete="name" value={campos.nome} onChange={mudar} />
           {errosDosCampos.nome && <span className="erro">Nome {errosDosCampos.nome}</span>}
         </label>
+        {/* fieldset + legend agrupam os rádios sob um título (leitores de tela anunciam "Tipo de conta").
+            Rádios com o mesmo "name" formam um grupo: marcar um desmarca o outro. */}
+        <fieldset className="tipo-de-conta">
+          <legend>Tipo de conta</legend>
+          <label>
+            <input type="radio" name="perfil" value="CLIENTE" checked={campos.perfil === 'CLIENTE'} onChange={mudar} />
+            Cliente (consulta e compara preços)
+          </label>
+          <label>
+            <input type="radio" name="perfil" value="EMPRESA" checked={campos.perfil === 'EMPRESA'} onChange={mudar} />
+            Empresa (cadastra produtos, lojas e preços)
+          </label>
+        </fieldset>
         <label>
           E-mail
           <input name="email" type="email" autoComplete="email" value={campos.email} onChange={mudar} />

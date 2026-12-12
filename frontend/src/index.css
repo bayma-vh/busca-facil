@@ -104,3 +104,9 @@ tr.menor-preco td { background: #eaf7ee; font-weight: 600; }
 .campos { display: grid; gap: .8rem; }
 .campos .erro { font-size: .85rem; }
 .aviso { background: #fff8e1; border: 1px solid #f0c36d; border-radius: 6px; padding: .5rem .7rem; margin: 0; }
+
+/* ---------- contas de empresa ---------- */
+.tipo-de-conta { border: 1px solid var(--borda); border-radius: 6px; padding: .5rem .8rem; display: grid; gap: .3rem; }
+.tipo-de-conta legend { padding: 0 .3rem; }
+.tipo-de-conta label { display: flex; gap: .5rem; align-items: center; font-weight: normal; }
+.tipo-de-conta input { width: auto; }

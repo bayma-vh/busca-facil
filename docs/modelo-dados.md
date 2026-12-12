@@ -6,7 +6,7 @@
 
 - **Oferta** (id, produto_id, loja_id, preço, data_coleta) - v0.2 ✅ (cada linha é uma coleta de preço; a tabela é o histórico)
 
-- **Usuario** (id, nome, email, senha_hash) - v0.3 ✅ (`email` único, em minúsculas; `senha_hash` = hash BCrypt)
+- **Usuario** (id, nome, email, senha_hash, perfil) - v0.3 ✅ (`email` único, em minúsculas; `senha_hash` = hash BCrypt; `perfil` = `CLIENTE` ou `EMPRESA`, guardado como texto, padrão `CLIENTE`; só `EMPRESA` altera o catálogo)
 
 - **Favorito** (usuario_id, produto_id) - v0.4
 

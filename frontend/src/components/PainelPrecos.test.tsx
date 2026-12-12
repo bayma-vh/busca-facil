@@ -72,7 +72,7 @@ describe('PainelPrecos', () => {
     compararPrecosMock.mockResolvedValueOnce(ofertas)
     historicoDePrecosMock.mockResolvedValueOnce(ofertas)
 
-    render(<PainelPrecos produto={produto} lojas={lojas} aoFechar={vi.fn()} />)
+    render(<PainelPrecos produto={produto} lojas={lojas} podeEditar aoFechar={vi.fn()} />)
 
     expect(screen.getByRole('heading', { name: 'Preços de Notebook Dell' })).toBeInTheDocument()
 
@@ -90,10 +90,10 @@ describe('PainelPrecos', () => {
   })
 
   it('exibe estados vazios e aviso quando não há lojas cadastradas', async () => {
-    render(<PainelPrecos produto={produto} lojas={[]} aoFechar={vi.fn()} />)
+    render(<PainelPrecos produto={produto} lojas={[]} podeEditar aoFechar={vi.fn()} />)
 
     expect(await screen.findByText('Nenhum preço registrado ainda.')).toBeInTheDocument()
-    expect(screen.getByText('Cadastre uma loja abaixo para registrar preços.')).toBeInTheDocument()
+    expect(screen.getByText('Cadastre uma loja na página Lojas para registrar preços.')).toBeInTheDocument()
     expect(screen.getByText('Sem histórico.')).toBeInTheDocument()
   })
 
@@ -101,7 +101,7 @@ describe('PainelPrecos', () => {
     const user = userEvent.setup()
     registrarOfertaMock.mockResolvedValueOnce(ofertas[0])
 
-    render(<PainelPrecos produto={produto} lojas={lojas} aoFechar={vi.fn()} />)
+    render(<PainelPrecos produto={produto} lojas={lojas} podeEditar aoFechar={vi.fn()} />)
 
     await screen.findByText('Nenhum preço registrado ainda.')
 
@@ -126,7 +126,7 @@ describe('PainelPrecos', () => {
       new ErroApi(400, 'Dados inválidos.', { preco: 'deve ser maior que zero' }),
     )
 
-    render(<PainelPrecos produto={produto} lojas={lojas} aoFechar={vi.fn()} />)
+    render(<PainelPrecos produto={produto} lojas={lojas} podeEditar aoFechar={vi.fn()} />)
 
     await screen.findByText('Nenhum preço registrado ainda.')
 
@@ -145,7 +145,7 @@ describe('PainelPrecos', () => {
     historicoDePrecosMock.mockResolvedValue(ofertas)
     removerOfertaMock.mockResolvedValueOnce(undefined)
 
-    render(<PainelPrecos produto={produto} lojas={lojas} aoFechar={aoFechar} />)
+    render(<PainelPrecos produto={produto} lojas={lojas} podeEditar aoFechar={aoFechar} />)
 
     const botoesRemover = await screen.findAllByRole('button', { name: 'Remover' })
     await user.click(botoesRemover[0])
@@ -157,10 +157,22 @@ describe('PainelPrecos', () => {
     expect(aoFechar).toHaveBeenCalledTimes(1)
   })
 
+  it('sem permissão de edição, mostra comparação e histórico mas esconde registrar e remover', async () => {
+    compararPrecosMock.mockResolvedValue(ofertas)
+    historicoDePrecosMock.mockResolvedValue(ofertas)
+
+    render(<PainelPrecos produto={produto} lojas={lojas} podeEditar={false} aoFechar={vi.fn()} />)
+
+    expect(await screen.findByRole('heading', { name: 'Histórico' })).toBeInTheDocument()
+    expect(screen.getAllByText(ofertas[0].lojaNome).length).toBeGreaterThan(0)
+    expect(screen.queryByRole('heading', { name: 'Registrar preço' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Remover' })).not.toBeInTheDocument()
+  })
+
   it('exibe erro caso o carregamento inicial dos preços falhe', async () => {
     compararPrecosMock.mockRejectedValueOnce(new Error('Network error'))
 
-    render(<PainelPrecos produto={produto} lojas={lojas} aoFechar={vi.fn()} />)
+    render(<PainelPrecos produto={produto} lojas={lojas} podeEditar aoFechar={vi.fn()} />)
 
     expect(await screen.findByText('Não foi possível carregar os preços.')).toBeInTheDocument()
   })

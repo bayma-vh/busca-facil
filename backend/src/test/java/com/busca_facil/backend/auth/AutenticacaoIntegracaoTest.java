@@ -8,10 +8,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.Base64;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -49,10 +51,15 @@ class AutenticacaoIntegracaoTest {
             """;
 
     private void cadastrar(String email, String senha) throws Exception {
+        cadastrar(email, senha, "");
+    }
+
+    // perfilJson: "" (sem o campo, vira CLIENTE) ou, por exemplo, ', "perfil": "EMPRESA"'.
+    private void cadastrar(String email, String senha, String perfilJson) throws Exception {
         mvc.perform(post("/auth/cadastro").contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                { "nome": "Victor", "email": "%s", "senha": "%s" }
-                                """.formatted(email, senha)))
+                                { "nome": "Victor", "email": "%s", "senha": "%s" %s }
+                                """.formatted(email, senha, perfilJson)))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.email").value(email))
                 .andExpect(jsonPath("$.senha").doesNotExist())
@@ -71,9 +78,13 @@ class AutenticacaoIntegracaoTest {
     }
 
     @Test
-    void cadastroLoginEEscritaComToken() throws Exception {
-        cadastrar("victor@email.com", "senhaSegura123");
+    void contaEmpresaEscreveComToken() throws Exception {
+        cadastrar("victor@email.com", "senhaSegura123", ", \"perfil\": \"EMPRESA\"");
         String token = entrar("victor@email.com", "senhaSegura123");
+
+        // A 2ª parte do JWT (o conteúdo) é só Base64: dá para ler e conferir o claim "perfil".
+        String conteudo = new String(Base64.getUrlDecoder().decode(token.split("\\.")[1]), StandardCharsets.UTF_8);
+        assertThat(conteudo).contains("\"perfil\":\"EMPRESA\"");
 
         mvc.perform(post("/lojas").header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON).content(LOJA))
@@ -81,7 +92,36 @@ class AutenticacaoIntegracaoTest {
 
         mvc.perform(get("/auth/eu").header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.email").value("victor@email.com"));
+                .andExpect(jsonPath("$.email").value("victor@email.com"))
+                .andExpect(jsonPath("$.perfil").value("EMPRESA"));
+    }
+
+    @Test
+    void contaClienteLeMasNaoEscreve403() throws Exception {
+        cadastrar("cliente@email.com", "senhaSegura123"); // sem perfil: vira CLIENTE
+        String token = entrar("cliente@email.com", "senhaSegura123");
+
+        mvc.perform(post("/lojas").header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON).content(LOJA))
+                .andExpect(status().isForbidden())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.title").value("Acesso negado"));
+
+        mvc.perform(get("/lojas").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk());
+        mvc.perform(get("/auth/eu").header("Authorization", "Bearer " + token))
+                .andExpect(jsonPath("$.perfil").value("CLIENTE"));
+    }
+
+    @Test
+    void perfilInexistenteNoCadastroDevolve400() throws Exception {
+        mvc.perform(post("/auth/cadastro").contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                { "nome": "Victor", "email": "admin@email.com", "senha": "senhaSegura123", "perfil": "ADMIN" }
+                                """))
+                .andExpect(status().isBadRequest());
+
+        assertThat(usuarioRepository.findByEmail("admin@email.com")).isEmpty();
     }
 
     @Test

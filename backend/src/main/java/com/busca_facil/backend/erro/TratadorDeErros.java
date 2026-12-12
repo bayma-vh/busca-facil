@@ -9,6 +9,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.oauth2.server.resource.InvalidBearerTokenException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -87,6 +88,17 @@ public class TratadorDeErros {
                 ? "Token inválido ou expirado. Entre novamente."
                 : "Faça login para continuar.";
         return naoAutenticado("Não autenticado", detalhe);
+    }
+
+    // ---------- Perfis: logado, mas sem permissão -> 403 Forbidden ----------
+    // Lançada pelo Spring Security (e repassada pelo SegurancaConfig) quando uma conta CLIENTE
+    // tenta criar, alterar ou remover algo do catálogo.
+    @ExceptionHandler(AccessDeniedException.class)
+    public ProblemDetail semPermissao(AccessDeniedException ex) {
+        ProblemDetail problema = ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN,
+                "Só contas de empresa podem cadastrar, alterar e remover produtos, lojas e preços.");
+        problema.setTitle("Acesso negado");
+        return problema;
     }
 
     private ResponseEntity<ProblemDetail> naoAutenticado(String titulo, String detalhe) {

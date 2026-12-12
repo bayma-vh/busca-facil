@@ -31,11 +31,15 @@ export class ErroApi extends Error {
 
 // ---------- v0.3: sessão (token de login) ----------
 
+// Igual ao enum Perfil do Java. Um "union type" do TypeScript: só aceita um destes dois textos.
+export type Perfil = 'CLIENTE' | 'EMPRESA'
+
 // Igual ao UsuarioResponse do Java.
 export type Usuario = {
   id: number
   nome: string
   email: string
+  perfil: Perfil
 }
 
 // O que guardamos depois do login: o token JWT e quem está logado.
@@ -67,6 +71,13 @@ function salvarSessao(sessao: Sessao) {
 
 export function sair() {
   localStorage.removeItem(CHAVE_SESSAO)
+}
+
+// Só contas EMPRESA podem cadastrar, alterar e remover (regra do backend, SegurancaConfig).
+// O front usa isto apenas para ESCONDER botões que dariam 403; quem protege é o backend.
+// Uma sessão salva antes desta mudança não tem "perfil": cai no false e a pessoa entra de novo.
+export function ehEmpresa(sessao: Sessao | null): boolean {
+  return sessao?.usuario.perfil === 'EMPRESA'
 }
 
 // Função central: faz a requisição e transforma respostas de erro em ErroApi.
@@ -116,10 +127,10 @@ export async function entrar(email: string, senha: string): Promise<Sessao> {
 }
 
 // POST /auth/cadastro e, em seguida, login automático com a mesma senha.
-export async function cadastrar(nome: string, email: string, senha: string): Promise<Sessao> {
+export async function cadastrar(nome: string, email: string, senha: string, perfil: Perfil): Promise<Sessao> {
   await requisitar<Usuario>('/auth/cadastro', {
     method: 'POST',
-    body: JSON.stringify({ nome, email, senha }),
+    body: JSON.stringify({ nome, email, senha, perfil }),
   })
   return entrar(email, senha)
 }

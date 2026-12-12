@@ -1,13 +1,15 @@
 package com.busca_facil.backend.produto;
 
+import static com.busca_facil.backend.config.UsuariosDeTeste.cliente;
+import static com.busca_facil.backend.config.UsuariosDeTeste.empresa;
 import static org.hamcrest.Matchers.endsWith;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -34,7 +36,8 @@ import com.busca_facil.backend.config.SegurancaConfig;
 // Os @RestControllerAdvice (TratadorDeErros) são carregados automaticamente.
 // @Import(SegurancaConfig.class): o @WebMvcTest não carrega classes @Configuration nossas.
 // Sem isto, valeria a segurança PADRÃO do Spring (tudo fechado, com CSRF), e não as nossas regras.
-// .with(jwt()) nas escritas simula um usuário logado, sem precisar gerar um token de verdade.
+// .with(empresa()) nas escritas simula um usuário logado com conta EMPRESA, sem gerar um token
+// de verdade; .with(cliente()) simula uma conta CLIENTE (ver config/UsuariosDeTeste).
 @WebMvcTest(ProdutoController.class)
 @Import(SegurancaConfig.class)
 class ProdutoControllerTest {
@@ -71,7 +74,7 @@ class ProdutoControllerTest {
     void criarDevolve201ComLocation() throws Exception {
         when(service.criar(any(Produto.class))).thenReturn(produto(10L, "Mouse sem fio"));
 
-        mvc.perform(post("/produtos").with(jwt())
+        mvc.perform(post("/produtos").with(empresa())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 { "nome": "Mouse sem fio", "categoria": "Periféricos" }
@@ -84,7 +87,7 @@ class ProdutoControllerTest {
 
     @Test
     void criarSemNomeDevolve400ENaoChamaService() throws Exception {
-        mvc.perform(post("/produtos").with(jwt())
+        mvc.perform(post("/produtos").with(empresa())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 { "nome": "", "categoria": "Periféricos" }
@@ -100,7 +103,7 @@ class ProdutoControllerTest {
     void atualizarDevolve200() throws Exception {
         when(service.atualizar(eq(1L), any(Produto.class))).thenReturn(produto(1L, "Mouse gamer"));
 
-        mvc.perform(put("/produtos/1").with(jwt())
+        mvc.perform(put("/produtos/1").with(empresa())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 { "nome": "Mouse gamer" }
@@ -111,7 +114,7 @@ class ProdutoControllerTest {
 
     @Test
     void removerDevolve204() throws Exception {
-        mvc.perform(delete("/produtos/1").with(jwt()))
+        mvc.perform(delete("/produtos/1").with(empresa()))
                 .andExpect(status().isNoContent());
 
         verify(service).remover(1L);
@@ -121,7 +124,7 @@ class ProdutoControllerTest {
     void removerInexistenteDevolve404() throws Exception {
         doThrow(new ProdutoNaoEncontradoException(7L)).when(service).remover(7L);
 
-        mvc.perform(delete("/produtos/7").with(jwt()))
+        mvc.perform(delete("/produtos/7").with(empresa()))
                 .andExpect(status().isNotFound());
     }
 
@@ -130,5 +133,32 @@ class ProdutoControllerTest {
         p.setId(id);
         p.setNome(nome);
         return p;
+    }
+
+    // Conta CLIENTE logada: o Spring Security barra ANTES do controller, então o service nem é chamado.
+    @Test
+    void clienteNaoPodeCriarAlterarNemRemover403() throws Exception {
+        mvc.perform(post("/produtos").with(cliente())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                { "nome": "Mouse sem fio" }
+                                """))
+                .andExpect(status().isForbidden())
+                .andExpect(header().string("Content-Type", "application/problem+json"))
+                .andExpect(jsonPath("$.title").value("Acesso negado"));
+        mvc.perform(put("/produtos/1").with(cliente())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                { "nome": "Mouse sem fio" }
+                                """))
+                .andExpect(status().isForbidden())
+                .andExpect(header().string("Content-Type", "application/problem+json"))
+                .andExpect(jsonPath("$.title").value("Acesso negado"));
+        mvc.perform(delete("/produtos/1").with(cliente()))
+                .andExpect(status().isForbidden())
+                .andExpect(header().string("Content-Type", "application/problem+json"))
+                .andExpect(jsonPath("$.title").value("Acesso negado"));
+
+        verifyNoInteractions(service);
     }
 }

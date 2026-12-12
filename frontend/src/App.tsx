@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Route, Routes, useNavigate } from 'react-router'
-import { EVENTO_SESSAO_EXPIRADA, lerSessao, listarLojas, sair, type Loja, type Sessao } from './api'
+import { ehEmpresa, EVENTO_SESSAO_EXPIRADA, lerSessao, listarLojas, sair, type Loja, type Sessao } from './api'
 import Layout from './components/Layout'
 import RotaProtegida from './components/RotaProtegida'
 import PaginaCadastro from './paginas/PaginaCadastro'
@@ -38,6 +38,9 @@ export default function App() {
     return () => window.removeEventListener(EVENTO_SESSAO_EXPIRADA, expirou)
   }, [navegar])
 
+  // Calculado a cada renderização a partir da sessão: não precisa de um useState próprio.
+  const podeEditar = ehEmpresa(sessao)
+
   async function recarregarLojas() {
     setLojas(await listarLojas())
   }
@@ -54,7 +57,7 @@ export default function App() {
           Cada página aparece no lugar do <Outlet /> que está dentro do Layout. */}
       <Route element={<Layout sessao={sessao} aoSair={encerrarSessao} />}>
         {/* index = a rota do endereço "/" (a página inicial) */}
-        <Route index element={<PaginaProdutos lojas={lojas} logado={sessao !== null} />} />
+        <Route index element={<PaginaProdutos lojas={lojas} logado={sessao !== null} podeEditar={podeEditar} />} />
         <Route path="entrar" element={<PaginaEntrar sessao={sessao} aoEntrar={setSessao} />} />
         <Route path="cadastro" element={<PaginaCadastro sessao={sessao} aoEntrar={setSessao} />} />
         {/* Atenção: o endereço NÃO pode começar com /lojas, porque o proxy do Vite
@@ -62,7 +65,7 @@ export default function App() {
         <Route
           path="gerenciar-lojas"
           element={
-            <RotaProtegida sessao={sessao}>
+            <RotaProtegida sessao={sessao} exigirEmpresa>
               <PaginaLojas lojas={lojas} erro={erroLojas} aoMudar={recarregarLojas} />
             </RotaProtegida>
           }

@@ -45,6 +45,10 @@ public class TokenService {
                 .issuedAt(agora)                    // iat: quando foi emitido
                 .expiresAt(agora.plus(validade))    // exp: depois disso, o token não vale mais
                 .claim("nome", usuario.getNome())   // claim extra, só informativo
+                // claim "perfil": o SegurancaConfig transforma em permissão (ROLE_EMPRESA ou
+                // ROLE_CLIENTE). Pode ir no token porque não é sigiloso; e ninguém consegue
+                // trocar CLIENTE por EMPRESA sem quebrar a assinatura.
+                .claim("perfil", usuario.getPerfil().name())
                 .build();
         JwsHeader cabecalho = JwsHeader.with(MacAlgorithm.HS256).build();
         return encoder.encode(JwtEncoderParameters.from(cabecalho, claims)).getTokenValue();

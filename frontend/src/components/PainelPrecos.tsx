@@ -15,12 +15,13 @@ import {
 type Props = {
   produto: Produto
   lojas: Loja[]
+  podeEditar: boolean // só contas EMPRESA registram e removem preços
   aoFechar: () => void
 }
 
 // Painel de preços de UM produto: comparação entre lojas, registro de preço e histórico.
 // O App passa key={produto.id}: ao trocar de produto, o painel é recriado do zero.
-export default function PainelPrecos({ produto, lojas, aoFechar }: Props) {
+export default function PainelPrecos({ produto, lojas, podeEditar, aoFechar }: Props) {
   const [comparacao, setComparacao] = useState<Oferta[]>([])
   const [historico, setHistorico] = useState<Oferta[]>([])
   const [lojaId, setLojaId] = useState('')
@@ -122,28 +123,34 @@ export default function PainelPrecos({ produto, lojas, aoFechar }: Props) {
         </table>
       )}
 
-      <h3>Registrar preço</h3>
-      {lojas.length === 0 ? (
-        <p className="vazio">Cadastre uma loja abaixo para registrar preços.</p>
-      ) : (
-        <form className="linha" onSubmit={registrar}>
-          <select value={lojaId} onChange={(e) => setLojaId(e.target.value)} required>
-            <option value="">Escolha a loja</option>
-            {lojas.map((loja) => (
-              <option key={loja.id} value={loja.id}>
-                {loja.nome}
-              </option>
-            ))}
-          </select>
-          <input
-            placeholder="Preço (ex.: 4299,90)"
-            inputMode="decimal"
-            value={preco}
-            onChange={(e) => setPreco(e.target.value)}
-            required
-          />
-          <button type="submit">Registrar</button>
-        </form>
+      {/* O bloco de registro inteiro só existe para contas EMPRESA.
+          <> </> é um "fragmento": agrupa elementos sem criar uma tag a mais no HTML. */}
+      {podeEditar && (
+        <>
+          <h3>Registrar preço</h3>
+          {lojas.length === 0 ? (
+            <p className="vazio">Cadastre uma loja na página Lojas para registrar preços.</p>
+          ) : (
+            <form className="linha" onSubmit={registrar}>
+              <select value={lojaId} onChange={(e) => setLojaId(e.target.value)} required>
+                <option value="">Escolha a loja</option>
+                {lojas.map((loja) => (
+                  <option key={loja.id} value={loja.id}>
+                    {loja.nome}
+                  </option>
+                ))}
+              </select>
+              <input
+                placeholder="Preço (ex.: 4299,90)"
+                inputMode="decimal"
+                value={preco}
+                onChange={(e) => setPreco(e.target.value)}
+                required
+              />
+              <button type="submit">Registrar</button>
+            </form>
+          )}
+        </>
       )}
 
       {erro && <p className="erro">{erro}</p>}
@@ -158,9 +165,11 @@ export default function PainelPrecos({ produto, lojas, aoFechar }: Props) {
               <span>{formatarData(oferta.dataColeta)}</span>
               <span>{oferta.lojaNome}</span>
               <strong>{formatarPreco(oferta.preco)}</strong>
-              <button type="button" className="perigo pequeno" onClick={() => remover(oferta)}>
-                Remover
-              </button>
+              {podeEditar && (
+                <button type="button" className="perigo pequeno" onClick={() => remover(oferta)}>
+                  Remover
+                </button>
+              )}
             </li>
           ))}
         </ul>

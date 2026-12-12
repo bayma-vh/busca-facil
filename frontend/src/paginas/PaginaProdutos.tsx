@@ -21,11 +21,12 @@ const MENSAGEM_SEM_BACKEND =
 type Props = {
   lojas: Loja[] // o painel de preços precisa da lista de lojas (que mora no App)
   logado: boolean
+  podeEditar: boolean // conta EMPRESA: mostra formulário e botões de edição
 }
 
 // Página inicial (endereço /): busca, lista, cadastro e edição de produtos, e o painel de preços.
 // É o conteúdo que antes ficava direto no App.
-export default function PaginaProdutos({ lojas, logado }: Props) {
+export default function PaginaProdutos({ lojas, logado, podeEditar }: Props) {
   const [produtos, setProdutos] = useState<Produto[]>([])
   const [termo, setTermo] = useState('')
   const [carregando, setCarregando] = useState(true)
@@ -85,9 +86,12 @@ export default function PaginaProdutos({ lojas, logado }: Props) {
     <>
       {!logado && (
         <p className="dica">
-          A consulta é livre. Para cadastrar, alterar e remover dados, <Link to="/entrar">entre</Link> ou{' '}
-          <Link to="/cadastro">crie uma conta</Link>.
+          A consulta é livre. Para cadastrar, alterar e remover dados, <Link to="/entrar">entre</Link> com uma
+          conta de empresa ou <Link to="/cadastro">crie uma</Link>.
         </p>
+      )}
+      {logado && !podeEditar && (
+        <p className="dica">Sua conta é de cliente: você pode consultar produtos e comparar preços.</p>
       )}
 
       <BarraDeBusca aoBuscar={buscar} />
@@ -108,8 +112,9 @@ export default function PaginaProdutos({ lojas, logado }: Props) {
                 produto={p}
                 selecionado={comPrecosAbertos?.id === p.id}
                 aoVerPrecos={setComPrecosAbertos}
-                aoEditar={setEmEdicao}
-                aoRemover={remover}
+                // undefined = o cartão não mostra o botão (ver CartaoProduto)
+                aoEditar={podeEditar ? setEmEdicao : undefined}
+                aoRemover={podeEditar ? remover : undefined}
               />
             ))}
           </ul>
@@ -121,16 +126,19 @@ export default function PaginaProdutos({ lojas, logado }: Props) {
           key={comPrecosAbertos.id}
           produto={comPrecosAbertos}
           lojas={lojas}
+          podeEditar={podeEditar}
           aoFechar={() => setComPrecosAbertos(null)}
         />
       )}
 
-      <FormularioProduto
-        key={emEdicao?.id ?? 'novo'}
-        produtoEmEdicao={emEdicao}
-        aoSalvar={salvar}
-        aoCancelar={() => setEmEdicao(null)}
-      />
+      {podeEditar && (
+        <FormularioProduto
+          key={emEdicao?.id ?? 'novo'}
+          produtoEmEdicao={emEdicao}
+          aoSalvar={salvar}
+          aoCancelar={() => setEmEdicao(null)}
+        />
+      )}
     </>
   )
 }
