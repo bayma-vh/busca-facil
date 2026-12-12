@@ -4,8 +4,9 @@ type Props = {
   produto: Produto
   selecionado: boolean
   aoVerPrecos: (produto: Produto) => void
-  aoEditar: (produto: Produto) => void
-  aoRemover: (produto: Produto) => void
+  // Opcionais ("?"): o pai só os passa para contas EMPRESA. Sem eles, os botões nem aparecem.
+  aoEditar?: (produto: Produto) => void
+  aoRemover?: (produto: Produto) => void
 }
 
 // Mostra um produto. Não sabe falar com a API: só avisa o pai quando um botão é clicado.
@@ -21,12 +22,16 @@ export default function CartaoProduto({ produto, selecionado, aoVerPrecos, aoEdi
         <button type="button" onClick={() => aoVerPrecos(produto)}>
           Preços
         </button>
-        <button type="button" className="secundario" onClick={() => aoEditar(produto)}>
-          Editar
-        </button>
-        <button type="button" className="perigo" onClick={() => aoRemover(produto)}>
-          Remover
-        </button>
+        {aoEditar && (
+          <button type="button" className="secundario" onClick={() => aoEditar(produto)}>
+            Editar
+          </button>
+        )}
+        {aoRemover && (
+          <button type="button" className="perigo" onClick={() => aoRemover(produto)}>
+            Remover
+          </button>
+        )}
       </div>
     </li>
   )

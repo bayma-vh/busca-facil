@@ -19,7 +19,7 @@ public class UsuarioService {
     }
 
     @Transactional
-    public Usuario cadastrar(String nome, String email, String senha) {
+    public Usuario cadastrar(String nome, String email, String senha, Perfil perfil) {
         String emailNormalizado = normalizarEmail(email);
         if (repository.existsByEmail(emailNormalizado)) {
             throw new IllegalStateException("Já existe um usuário com o e-mail " + emailNormalizado + ".");
@@ -30,6 +30,8 @@ public class UsuarioService {
         // encode() gera o hash BCrypt. Cada chamada usa um "sal" aleatório, então a mesma senha
         // produz hashes diferentes; mesmo assim, matches() consegue conferir (o sal vai dentro do hash).
         usuario.setSenhaHash(passwordEncoder.encode(senha));
+        // Sem perfil informado, a conta nasce CLIENTE: o perfil com menos poder é o padrão seguro.
+        usuario.setPerfil(perfil == null ? Perfil.CLIENTE : perfil);
         return repository.save(usuario);
     }
 

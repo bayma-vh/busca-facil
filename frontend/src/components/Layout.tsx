@@ -1,5 +1,5 @@
 import { NavLink, Outlet } from 'react-router'
-import type { Sessao } from '../api'
+import { ehEmpresa, type Sessao } from '../api'
 
 type Props = {
   sessao: Sessao | null
@@ -19,11 +19,15 @@ export default function Layout({ sessao, aoSair }: Props) {
             "end" faz o "/" só ficar ativo no endereço exato (senão casaria com tudo). */}
         <nav className="menu" aria-label="Menu principal">
           <NavLink to="/" end>Produtos</NavLink>
-          <NavLink to="/gerenciar-lojas">Lojas</NavLink>
+          {/* O link de lojas só aparece para quem pode usar a página. */}
+          {ehEmpresa(sessao) && <NavLink to="/gerenciar-lojas">Lojas</NavLink>}
           <span className="espaco" />
           {sessao ? (
             <>
-              <span>Olá, <strong>{sessao.usuario.nome}</strong></span>
+              <span>
+                Olá, <strong>{sessao.usuario.nome}</strong>{' '}
+                <span className="etiqueta">{ehEmpresa(sessao) ? 'empresa' : 'cliente'}</span>
+              </span>
               <button type="button" className="secundario pequeno" onClick={aoSair}>Sair</button>
             </>
           ) : (

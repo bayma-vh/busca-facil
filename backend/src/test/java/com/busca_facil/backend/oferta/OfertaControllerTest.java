@@ -1,12 +1,15 @@
 package com.busca_facil.backend.oferta;
 
+import static com.busca_facil.backend.config.UsuariosDeTeste.cliente;
+import static com.busca_facil.backend.config.UsuariosDeTeste.empresa;
 import static org.hamcrest.Matchers.endsWith;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -33,7 +36,8 @@ import com.busca_facil.backend.produto.ProdutoNaoEncontradoException;
 
 // @Import(SegurancaConfig.class): o @WebMvcTest não carrega classes @Configuration nossas.
 // Sem isto, valeria a segurança PADRÃO do Spring (tudo fechado, com CSRF), e não as nossas regras.
-// .with(jwt()) nas escritas simula um usuário logado, sem precisar gerar um token de verdade.
+// .with(empresa()) nas escritas simula um usuário logado com conta EMPRESA, sem gerar um token
+// de verdade; .with(cliente()) simula uma conta CLIENTE (ver config/UsuariosDeTeste).
 @WebMvcTest(OfertaController.class)
 @Import(SegurancaConfig.class)
 class OfertaControllerTest {
@@ -49,7 +53,7 @@ class OfertaControllerTest {
         when(service.registrar(eq(1L), eq(2L), any(BigDecimal.class), any()))
                 .thenReturn(oferta(7L, "4299.90"));
 
-        mvc.perform(post("/ofertas").with(jwt())
+        mvc.perform(post("/ofertas").with(empresa())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 { "produtoId": 1, "lojaId": 2, "preco": 4299.90 }
@@ -64,7 +68,7 @@ class OfertaControllerTest {
 
     @Test
     void registrarComPrecoNegativoDevolve400() throws Exception {
-        mvc.perform(post("/ofertas").with(jwt())
+        mvc.perform(post("/ofertas").with(empresa())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 { "produtoId": 1, "lojaId": 2, "preco": -5 }
@@ -107,5 +111,24 @@ class OfertaControllerTest {
         o.setPreco(new BigDecimal(preco));
         o.setDataColeta(LocalDateTime.of(2026, 12, 1, 12, 0));
         return o;
+    }
+
+    // Conta CLIENTE logada: o Spring Security barra ANTES do controller, então o service nem é chamado.
+    @Test
+    void clienteNaoPodeCriarAlterarNemRemover403() throws Exception {
+        mvc.perform(post("/ofertas").with(cliente())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                { "produtoId": 1, "lojaId": 2, "preco": 10 }
+                                """))
+                .andExpect(status().isForbidden())
+                .andExpect(header().string("Content-Type", "application/problem+json"))
+                .andExpect(jsonPath("$.title").value("Acesso negado"));
+        mvc.perform(delete("/ofertas/7").with(cliente()))
+                .andExpect(status().isForbidden())
+                .andExpect(header().string("Content-Type", "application/problem+json"))
+                .andExpect(jsonPath("$.title").value("Acesso negado"));
+
+        verifyNoInteractions(service);
     }
 }

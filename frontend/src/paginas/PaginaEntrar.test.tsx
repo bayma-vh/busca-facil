@@ -12,7 +12,7 @@ vi.mock('../api', async (importOriginal) => {
 })
 
 const entrarMock = vi.mocked(entrar)
-const sessao: Sessao = { token: 'abc', usuario: { id: 1, nome: 'Victor', email: 'victor@email.com' } }
+const sessao: Sessao = { token: 'abc', usuario: { id: 1, nome: 'Victor', email: 'victor@email.com', perfil: 'CLIENTE' } }
 
 // Monta um mini-roteador: /entrar mostra a página e os outros endereços mostram só um texto,
 // para o teste conferir para onde a página navegou depois do login.

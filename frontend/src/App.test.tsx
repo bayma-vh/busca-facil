@@ -43,7 +43,13 @@ const produtosIniciais: Produto[] = [
   { id: 2, nome: 'Torradeira', categoria: 'Eletro', descricao: null },
 ]
 const lojasIniciais: Loja[] = [{ id: 10, nome: 'Magazine', site: null }]
-const sessaoSalva = { token: 'abc', usuario: { id: 1, nome: 'Victor', email: 'victor@email.com' } }
+const sessaoEmpresa = { token: 'abc', usuario: { id: 1, nome: 'Victor', email: 'victor@email.com', perfil: 'EMPRESA' } }
+const sessaoCliente = { token: 'def', usuario: { id: 2, nome: 'Ana', email: 'ana@email.com', perfil: 'CLIENTE' } }
+
+// Grava uma sessão no localStorage, como se a pessoa tivesse entrado antes: o App já abre logado.
+function entrarComo(sessao: typeof sessaoEmpresa) {
+  localStorage.setItem('busca-facil:sessao', JSON.stringify(sessao))
+}
 
 // Desde as páginas, o App usa rotas e precisa de um roteador em volta.
 // MemoryRouter é um roteador que guarda o endereço na memória (o teste não tem barra de endereços);
@@ -117,6 +123,7 @@ describe('App', () => {
       descricao: 'Elétrica',
     })
 
+    entrarComo(sessaoEmpresa) // só contas EMPRESA veem o formulário e o botão Editar
     renderizarEm()
     await screen.findByRole('heading', { name: 'Cafeteira' })
 
@@ -167,6 +174,7 @@ describe('App', () => {
       new ErroApi(409, 'Produto possui preços registrados.'),
     )
 
+    entrarComo(sessaoEmpresa)
     renderizarEm()
     await screen.findByRole('heading', { name: 'Cafeteira' })
 
@@ -186,7 +194,7 @@ describe('App', () => {
     unmount()
 
     // Com uma sessão salva (login de antes), o App já abre logado.
-    localStorage.setItem('busca-facil:sessao', JSON.stringify(sessaoSalva))
+    entrarComo(sessaoEmpresa)
     const user = userEvent.setup()
     renderizarEm()
     await screen.findByRole('heading', { name: 'Cafeteira' })
@@ -220,11 +228,38 @@ describe('App', () => {
   })
 
   it('a página de lojas abre com sessão e mostra as lojas carregadas', async () => {
-    localStorage.setItem('busca-facil:sessao', JSON.stringify(sessaoSalva))
+    entrarComo(sessaoEmpresa)
     renderizarEm('/gerenciar-lojas')
 
     expect(screen.getByRole('heading', { name: 'Lojas' })).toBeInTheDocument()
     expect(await screen.findByText('Magazine')).toBeInTheDocument()
+  })
+
+  it('conta CLIENTE em /gerenciar-lojas vê "Acesso só para empresas" e o menu não mostra Lojas', async () => {
+    entrarComo(sessaoCliente)
+    renderizarEm('/gerenciar-lojas')
+
+    expect(screen.getByRole('heading', { name: 'Acesso só para empresas' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Lojas' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Lojas' })).not.toBeInTheDocument()
+  })
+
+  it('visitante e conta CLIENTE não veem o formulário de produto nem Editar/Remover', async () => {
+    const { unmount } = renderizarEm()
+    await screen.findByRole('heading', { name: 'Cafeteira' })
+    expect(screen.queryByRole('button', { name: 'Cadastrar' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Editar' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Remover' })).not.toBeInTheDocument()
+    unmount()
+
+    entrarComo(sessaoCliente)
+    renderizarEm()
+    await screen.findByRole('heading', { name: 'Cafeteira' })
+    expect(screen.getByText('Sua conta é de cliente: você pode consultar produtos e comparar preços.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Cadastrar' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Editar' })).not.toBeInTheDocument()
+    // Ver os preços continua liberado.
+    expect(screen.getAllByRole('button', { name: 'Preços' }).length).toBe(2)
   })
 
   it('mostra "Página não encontrada" em um endereço que não existe', () => {

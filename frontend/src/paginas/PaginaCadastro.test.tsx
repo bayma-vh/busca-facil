@@ -11,7 +11,7 @@ vi.mock('../api', async (importOriginal) => {
 })
 
 const cadastrarMock = vi.mocked(cadastrar)
-const sessao: Sessao = { token: 'abc', usuario: { id: 1, nome: 'Victor', email: 'victor@email.com' } }
+const sessao: Sessao = { token: 'abc', usuario: { id: 1, nome: 'Victor', email: 'victor@email.com', perfil: 'CLIENTE' } }
 
 function renderizar(aoEntrar = vi.fn()) {
   render(
@@ -45,9 +45,21 @@ describe('PaginaCadastro', () => {
 
     await preencher('Victor', 'victor@email.com', 'senhaSegura123', 'senhaSegura123')
 
-    expect(cadastrarMock).toHaveBeenCalledWith('Victor', 'victor@email.com', 'senhaSegura123')
+    expect(cadastrarMock).toHaveBeenCalledWith('Victor', 'victor@email.com', 'senhaSegura123', 'CLIENTE')
     expect(aoEntrar).toHaveBeenCalledWith(sessao)
     expect(await screen.findByText('Página inicial')).toBeInTheDocument()
+  })
+
+  it('envia o perfil EMPRESA quando a pessoa marca "Empresa"', async () => {
+    cadastrarMock.mockResolvedValueOnce({ ...sessao, usuario: { ...sessao.usuario, perfil: 'EMPRESA' } })
+    renderizar()
+
+    // O rádio começa em Cliente (o perfil com menos poder).
+    expect(screen.getByLabelText(/^Cliente/)).toBeChecked()
+    await userEvent.setup().click(screen.getByLabelText(/^Empresa/))
+    await preencher('Loja Exemplo', 'empresa@email.com', 'senhaSegura123', 'senhaSegura123')
+
+    expect(cadastrarMock).toHaveBeenCalledWith('Loja Exemplo', 'empresa@email.com', 'senhaSegura123', 'EMPRESA')
   })
 
   it('não chama o backend quando a confirmação de senha é diferente', async () => {

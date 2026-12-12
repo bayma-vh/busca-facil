@@ -45,9 +45,11 @@ public class OpenApiConfig {
                         (oferta não é atualizada); um preço digitado errado é removido.
                         - **Comparação**: `GET /produtos/{id}/precos` devolve o preço atual de cada loja, \
                         do menor para o maior.
-                        - **Autenticação**: leitura é aberta; criar, alterar e remover exigem login. \
-                        Crie uma conta em `POST /auth/cadastro`, entre em `POST /auth/login`, copie o `token` \
-                        e clique em **Authorize** (cadeado) para enviá-lo nas próximas chamadas.
+                        - **Autenticação e perfis**: leitura é aberta; criar, alterar e remover exigem login \
+                        com uma conta de perfil **EMPRESA** (uma conta CLIENTE recebe 403). \
+                        Crie uma conta em `POST /auth/cadastro` (com `"perfil": "EMPRESA"`), entre em \
+                        `POST /auth/login`, copie o `token` e clique em **Authorize** (cadeado) para enviá-lo \
+                        nas próximas chamadas.
 
                         Os erros seguem o formato Problem Details (RFC 9457), com \
                         `Content-Type: application/problem+json`.
@@ -92,12 +94,14 @@ public class OpenApiConfig {
             Content corpoDeErro = new Content().addMediaType("application/problem+json",
                     new MediaType().schema(new Schema<>().$ref("#/components/schemas/Erro")));
 
-            // 3) As rotas protegidas: as mesmas regras do SegurancaConfig (toda escrita fora de /auth).
-            //    Cada uma ganha o cadeado na página e a resposta 401 documentada.
+            // 3) As rotas protegidas: as mesmas regras do SegurancaConfig (toda escrita fora de /auth
+            //    exige uma conta EMPRESA). Cada uma ganha o cadeado na página e as respostas 401 e 403.
             openApi.getPaths().forEach((caminho, rota) -> rota.readOperationsMap().forEach((metodo, operacao) -> {
                 boolean protegida = metodo != PathItem.HttpMethod.GET && !caminho.startsWith("/auth");
                 if (protegida) {
                     operacao.addSecurityItem(new SecurityRequirement().addList(ESQUEMA_DE_SEGURANCA));
+                    operacao.getResponses().addApiResponse("403",
+                            new ApiResponse().description("A conta não é de empresa (perfil CLIENTE)"));
                 }
                 if (protegida || operacao.getSecurity() != null) {
                     operacao.getResponses().addApiResponse("401",

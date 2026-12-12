@@ -33,14 +33,18 @@ public class AuthController {
         this.authService = authService;
     }
 
-    @Operation(summary = "Cria uma conta", description = "A senha é guardada como hash BCrypt, nunca em texto puro.")
+    @Operation(summary = "Cria uma conta",
+            description = "A senha é guardada como hash BCrypt, nunca em texto puro. "
+                    + "O campo `perfil` (CLIENTE ou EMPRESA) é opcional; sem ele, a conta é CLIENTE. "
+                    + "Só contas EMPRESA podem cadastrar, alterar e remover produtos, lojas e preços.")
     @ApiResponse(responseCode = "201", description = "Conta criada")
     @ApiResponse(responseCode = "400", description = "Dados inválidos (o campo `erros` diz o problema de cada campo)")
     @ApiResponse(responseCode = "409", description = "Já existe uma conta com esse e-mail")
     @PostMapping("/cadastro")
     @ResponseStatus(HttpStatus.CREATED)
     public UsuarioResponse cadastrar(@Valid @RequestBody CadastroRequest request) {
-        return UsuarioResponse.de(usuarioService.cadastrar(request.nome(), request.email(), request.senha()));
+        return UsuarioResponse.de(usuarioService.cadastrar(
+                request.nome(), request.email(), request.senha(), request.perfil()));
     }
 
     @Operation(summary = "Entra (login)",

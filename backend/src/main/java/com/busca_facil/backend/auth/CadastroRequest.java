@@ -6,6 +6,8 @@ import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
+import com.busca_facil.backend.usuario.Perfil;
+
 @Schema(description = "Dados para criar uma conta")
 public record CadastroRequest(
 
@@ -25,6 +27,11 @@ public record CadastroRequest(
         @Schema(description = "Senha (8 a 72 caracteres)", example = "senhaSegura123")
         @NotBlank(message = "é obrigatória")
         @Size(min = 8, max = 72, message = "deve ter entre 8 e 72 caracteres")
-        String senha
+        String senha,
+
+        // Opcional: sem ele, a conta nasce CLIENTE. Um valor fora do enum (ex.: "ADMIN") é
+        // recusado pelo Jackson ao ler o JSON, e a API responde 400.
+        @Schema(description = "Tipo de conta (opcional, padrão CLIENTE)", example = "EMPRESA")
+        Perfil perfil
 ) {
 }

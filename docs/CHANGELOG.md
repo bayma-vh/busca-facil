@@ -10,6 +10,14 @@ O formato segue a ideia do [Keep a Changelog](https://keepachangelog.com/pt-BR/1
 
 ### Adicionado
 - **Swagger/OpenAPI** com springdoc-openapi 3.2.0: página interativa em `/swagger-ui.html` e documento em `/v3/api-docs` (mesclado no PR #9).
+- **Páginas com React Router 8** no frontend: `/`, `/entrar`, `/cadastro` e `/gerenciar-lojas` (PRs #12 e #13).
+- **Contas de empresa** (branch `feature/contas-empresa`): enum `Perfil` (`CLIENTE`, `EMPRESA`) no `Usuario`, escolhido no cadastro (padrão `CLIENTE`). O token JWT leva o claim `perfil`, convertido em `ROLE_EMPRESA`/`ROLE_CLIENTE`. Ver `docs/contas-empresa.md`.
+- **403 "Acesso negado"** (Problem Details) quando uma conta CLIENTE tenta escrever; documentado no Swagger.
+- Testes: `UsuariosDeTeste.empresa()`/`cliente()` para os `@WebMvcTest`. 60 testes no backend, 61 no frontend.
+
+### Alterado
+- Criar, alterar e remover produtos, lojas e preços passa a exigir conta **EMPRESA** (antes bastava estar logado). Contas que já existiam viram `CLIENTE`.
+- O frontend esconde de visitantes e clientes o formulário de produto, Editar/Remover, o registro e a remoção de preços e o link "Lojas"; `/gerenciar-lojas` mostra "Acesso só para empresas" para clientes.
 
 ### Planejado: v0.4
 - Entidade **Favorito** (usuário marca produtos).
